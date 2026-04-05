@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto Writer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0a0b;
+      --bg-secondary: #111113;
+      --bg-card: #161618;
+      --bg-input: #1c1c1f;
+      --bg-hover: #222226;
+      --border: #2a2a2f;
+      --border-focus: #4a4a55;
+      --text-primary: #e8e6e3;
+      --text-secondary: #8a8a8e;
+      --text-muted: #555558;
+      --accent: #c8a96e;
+      --accent-dim: #a08650;
+      --accent-glow: rgba(200, 169, 110, 0.15);
+      --success: #4a9e6e;
+      --error: #c85555;
+      --radius: 6px;
+      --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grain texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ═══ HEADER ═══ */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 clamp(1.5rem, 4vw, 4rem);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10, 10, 11, 0.85);
+      backdrop-filter: blur(20px) saturate(1.2);
+      -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-weight: 900;
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .logo-mark {
+      width: 28px;
+      height: 28px;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-weight: 900;
+      font-size: 0.85rem;
+      color: var(--bg-primary);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      padding: 6px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: var(--transition);
+      letter-spacing: 0.02em;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: var(--bg-primary);
+      font-weight: 700;
+    }
+
+    .mode-btn:hover:not(.active) {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    /* ═══ MAIN ═══ */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 clamp(1.5rem, 4vw, 4rem);
+    }
+
+    /* ═══ HERO INPUT ═══ */
+    .hero {
+      padding: 4rem 0 3rem;
+      animation: fadeUp 0.6s ease-out;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      margin-bottom: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .hero-label::before {
+      content: '';
+      width: 24px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      background: var(--bg-card);
+    }
+
+    .input-group:focus-within {
+      border-color: var(--accent-dim);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .url-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      padding: 1rem 1.4rem;
+      color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .url-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .submit-btn {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border: none;
+      padding: 1rem 2rem;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      background: #d4b87a;
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* ═══ STATUS BAR ═══ */
+    .status-bar {
+      margin-top: 1rem;
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.85rem;
+      animation: fadeUp 0.3s ease-out;
+    }
+
+    .status-bar.visible { display: flex; }
+    .status-bar.success { border-color: var(--success); color: var(--success); }
+    .status-bar.error { border-color: var(--error); color: var(--error); }
+    .status-bar.loading { color: var(--accent); }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .progress-track {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.5s ease-out;
+    }
+
+    /* ═══ RESULT ═══ */
+    .result-section {
+      display: none;
+      padding-bottom: 4rem;
+      animation: fadeUp 0.5s ease-out;
+    }
+
+    .result-section.visible { display: block; }
+
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 2.5rem 0 2rem;
+    }
+
+    .section-divider::before,
+    .section-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .section-divider span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--text-muted);
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .result-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Title */
+    .result-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      margin-bottom: 1.5rem;
+      letter-spacing: -0.01em;
+    }
+
+    /* Summary */
+    .summary-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--text-muted);
+      margin-bottom: 0.6rem;
+    }
+
+    .summary-textarea {
+      width: 100%;
+      min-height: 200px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+      color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+
+    .summary-textarea:focus {
+      border-color: var(--accent-dim);
+    }
+
+    /* Images sidebar */
+    .images-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .images-panel .summary-label { margin-bottom: 0; }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .image-thumb {
+      aspect-ratio: 4/3;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .image-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+
+    .image-thumb:hover img { transform: scale(1.05); }
+
+    .no-images {
+      grid-column: 1 / -1;
+      padding: 2rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* JSON Preview */
+    .json-section {
+      margin-top: 2rem;
+    }
+
+    .json-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      background: none;
+      border: none;
+      padding: 0.5rem 0;
+      transition: color var(--transition);
+    }
+
+    .json-toggle:hover { color: var(--text-primary); }
+
+    .json-toggle .arrow {
+      transition: transform var(--transition);
+      font-size: 0.6rem;
+    }
+
+    .json-toggle.open .arrow { transform: rotate(90deg); }
+
+    .json-pre {
+      display: none;
+      margin-top: 0.75rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .json-pre.visible { display: block; }
+
+    .json-pre .key { color: var(--accent); }
+    .json-pre .string { color: #7ec89e; }
+
+    /* Export bar */
+    .export-bar {
+      margin-top: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.2rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .export-btn {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border: none;
+      padding: 0.7rem 1.8rem;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      border-radius: var(--radius);
+      letter-spacing: 0.03em;
+      transition: var(--transition);
+    }
+
+    .export-btn:hover { background: #d4b87a; }
+
+    .export-msg {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .export-msg.success { color: var(--success); }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.05em;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--border-focus); }
+
+    /* Selection */
+    ::selection { background: var(--accent); color: var(--bg-primary); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">A</div>
+        Auto Writer
+      </div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" data-mode="cloud" onclick="setMode('cloud')">Cloud AI</button>
+        <button class="mode-btn" data-mode="local" onclick="setMode('local')">Local AI</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-label">Paste article URL</div>
+      <div class="input-group">
+        <input
+          type="url"
+          class="url-input"
+          id="urlInput"
+          placeholder="https://vnexpress.net/..."
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button class="submit-btn" id="submitBtn" onclick="processArticle()">
+          XỬ LÝ
+        </button>
+      </div>
+
+      <div class="status-bar" id="statusBar">
+        <div class="spinner" id="spinner"></div>
+        <span id="statusText">Đang xử lý...</span>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="result-section" id="resultSection">
+      <div class="section-divider"><span>Kết quả</span></div>
+
+      <h1 class="result-title" id="resultTitle"></h1>
+
+      <div class="result-grid">
+        <div>
+          <div class="summary-label">Tóm tắt — có thể chỉnh sửa</div>
+          <textarea class="summary-textarea" id="summaryText"></textarea>
+
+          <div class="json-section">
+            <button class="json-toggle" id="jsonToggle" onclick="toggleJson()">
+              <span class="arrow">▶</span> JSON Preview
+            </button>
+            <pre class="json-pre" id="jsonPre"></pre>
+          </div>
+        </div>
+
+        <div class="images-panel">
+          <div class="summary-label">Ảnh minh hoạ</div>
+          <div class="image-grid" id="imageGrid">
+            <div class="no-images">Chưa có ảnh</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="export-bar">
+        <button class="export-btn" onclick="exportJson()">EXPORT JSON</button>
+        <span class="export-msg" id="exportMsg"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    auto writer &mdash; tóm tắt tin tức tự động
+  </footer>
+
+  <script>
+    let currentMode = 'cloud';
+    let currentResult = null;
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+    }
+
+    function setStatus(type, text, progress = 0) {
+      const bar = document.getElementById('statusBar');
+      const spinner = document.getElementById('spinner');
+      const statusText = document.getElementById('statusText');
+      const progressFill = document.getElementById('progressFill');
+
+      bar.className = 'status-bar visible ' + type;
+      statusText.textContent = text;
+      progressFill.style.width = progress + '%';
+      spinner.style.display = type === 'loading' ? 'block' : 'none';
+    }
+
+    function hideStatus() {
+      document.getElementById('statusBar').classList.remove('visible');
+    }
+
+    function highlightJson(json) {
+      const str = JSON.stringify(json, null, 2);
+      return str.replace(
+        /("(?:\\.|[^"\\])*")\s*:/g,
+        '<span class="key">$1</span>:'
+      ).replace(
+        /:\s*("(?:\\.|[^"\\])*")/g,
+        ': <span class="string">$1</span>'
+      );
+    }
+
+    async function processArticle() {
+      const url = document.getElementById('urlInput').value.trim();
+      if (!url) return;
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      document.getElementById('resultSection').classList.remove('visible');
+
+      setStatus('loading', 'Đang scrape bài báo...', 10);
+
+      try {
+        const response = await fetch('/api/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, mode: currentMode }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setStatus('error', data.detail || 'Lỗi không xác định');
+          return;
+        }
+
+        currentResult = data;
+
+        // Fill results
+        document.getElementById('resultTitle').textContent = data.title;
+        document.getElementById('summaryText').value = data.content;
+
+        // Images
+        const grid = document.getElementById('imageGrid');
+        if (data.images && data.images.length > 0) {
+          grid.innerHTML = data.images.map(path =>
+            `<div class="image-thumb"><img src="/images/${encodeURIComponent(path)}" alt="" loading="lazy"></div>`
+          ).join('');
+        } else {
+          grid.innerHTML = '<div class="no-images">Không tìm thấy ảnh minh hoạ</div>';
+        }
+
+        // JSON
+        document.getElementById('jsonPre').innerHTML = highlightJson(data);
+
+        setStatus('success', '✓ Hoàn tất', 100);
+        document.getElementById('resultSection').classList.add('visible');
+
+        setTimeout(hideStatus, 3000);
+
+      } catch (err) {
+        setStatus('error', '✗ ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'XỬ LÝ';
+      }
+    }
+
+    function toggleJson() {
+      const toggle = document.getElementById('jsonToggle');
+      const pre = document.getElementById('jsonPre');
+      toggle.classList.toggle('open');
+      pre.classList.toggle('visible');
+    }
+
+    async function exportJson() {
+      if (!currentResult) return;
+
+      const edited = document.getElementById('summaryText').value;
+      currentResult.content = edited;
+
+      try {
+        const response = await fetch('/api/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentResult),
+        });
+
+        const data = await response.json();
+        const msg = document.getElementById('exportMsg');
+
+        if (response.ok) {
+          msg.textContent = '✓ ' + data.path;
+          msg.className = 'export-msg success';
+        } else {
+          msg.textContent = '✗ ' + (data.detail || 'Export failed');
+          msg.className = 'export-msg';
+        }
+      } catch (err) {
+        document.getElementById('exportMsg').textContent = '✗ ' + err.message;
+      }
+    }
+
+    // Enter key submits
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') processArticle();
+    });
+  </script>
+
+</body>
+</html>

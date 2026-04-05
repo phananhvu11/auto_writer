@@ -13,6 +13,10 @@ dependencies = [
     "python-slugify>=8.0",
     "litellm>=1.83.3",
     "gradio>=6.11.0",
+    "fastapi>=0.135.3",
+    "uvicorn>=0.43.0",
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.22",
 ]
 
 [project.optional-dependencies]

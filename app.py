@@ -1,7 +1,10 @@
-import json
 import logging
+from pathlib import Path
 
-import gradio as gr
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from src.config import load_config, save_config
 from src.orchestrator import PipelineError, export_json, process_article, validate_result
@@ -9,159 +12,76 @@ from src.orchestrator import PipelineError, export_json, process_article, valida
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+app = FastAPI(title="Auto Writer")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
-def process_url(url: str, llm_mode: str, progress=gr.Progress()):
-    """Main pipeline triggered by UI button."""
-    if not url or not url.strip():
-        return "", "", [], "Vui lòng nhập URL bài báo", ""
+
+class ProcessRequest(BaseModel):
+    url: str
+    mode: str = "cloud"
+
+
+class ExportRequest(BaseModel):
+    title: str
+    content: str
+    images: list[str] = []
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    return Path("static/index.html").read_text(encoding="utf-8")
+
+
+@app.get("/images/{path:path}")
+async def serve_image(path: str):
+    file_path = Path(path)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Image not found")
+    return FileResponse(file_path)
+
+
+@app.post("/api/process")
+async def api_process(req: ProcessRequest):
+    if not req.url or not req.url.strip():
+        raise HTTPException(status_code=400, detail="URL is required")
 
     config = load_config()
 
-    # Simple toggle: Local AI vs Cloud AI
-    if llm_mode == "Local AI (Ollama)":
+    if req.mode == "local":
         config["llm_provider"] = "ollama"
-        if not config.get("llm_model") or config["llm_provider"] != "ollama":
+        if config.get("llm_model") in ("gpt-4o", "") or not config.get("llm_model"):
             config["llm_model"] = "qwen2.5"
     else:
-        # Use whatever cloud provider is configured in config.json
         if config.get("llm_provider") == "ollama":
             config["llm_provider"] = "openai"
 
     save_config(config)
 
     try:
-        progress(0.1, desc="Đang scrape bài báo...")
-        result = process_article(url, config=config)
-
-        progress(0.8, desc="Đang xuất JSON...")
-        errors = validate_result(result)
-        if errors:
-            return "", "", [], f"Lỗi validation: {', '.join(errors)}", ""
-
-        json_preview = json.dumps(result, ensure_ascii=False, indent=2)
-        progress(1.0, desc="Hoàn tất!")
-
-        image_files = result.get("images", [])
-
-        return (
-            result["title"],
-            result["content"],
-            image_files,
-            "✅ Hoàn tất! Bạn có thể sửa tóm tắt bên dưới trước khi export.",
-            json_preview,
-        )
-
+        result = process_article(req.url, config=config)
     except PipelineError as e:
-        return "", "", [], f"❌ Lỗi ở bước {e.stage}: {e}", ""
+        raise HTTPException(status_code=500, detail=f"[{e.stage}] {e}")
     except Exception as e:
-        return "", "", [], f"❌ Lỗi không xác định: {e}", ""
+        raise HTTPException(status_code=500, detail=str(e))
+
+    errors = validate_result(result)
+    if errors:
+        raise HTTPException(status_code=500, detail=", ".join(errors))
+
+    return result
 
 
-def export_result(title: str, content: str, json_preview: str):
-    """Export edited result as JSON file."""
-    if not title or not content:
-        return "Chưa có kết quả để export"
-
+@app.post("/api/export")
+async def api_export(req: ExportRequest):
     try:
-        current = json.loads(json_preview) if json_preview else {}
-        result = {
-            "title": title,
-            "content": content,
-            "images": current.get("images", []),
-        }
-
+        result = {"title": req.title, "content": req.content, "images": req.images}
         path = export_json(result)
-        return f"✅ Đã export: {path}"
+        return {"path": path}
     except Exception as e:
-        return f"❌ Lỗi export: {e}"
-
-
-def build_ui():
-    """Build Gradio interface."""
-    config = load_config()
-    current_mode = (
-        "Local AI (Ollama)"
-        if config.get("llm_provider") == "ollama"
-        else "Cloud AI"
-    )
-
-    with gr.Blocks(
-        title="Auto Writer — Tóm tắt tin tức tự động",
-    ) as app:
-        gr.Markdown(
-            "# 📰 Auto Writer\n"
-            "**Tóm tắt tin tức tự động → JSON cho video**"
-        )
-
-        with gr.Row():
-            with gr.Column(scale=3):
-                url_input = gr.Textbox(
-                    label="URL bài báo",
-                    placeholder="https://vnexpress.net/...",
-                    lines=1,
-                )
-            with gr.Column(scale=1):
-                llm_mode = gr.Radio(
-                    choices=["Cloud AI", "Local AI (Ollama)"],
-                    value=current_mode,
-                    label="LLM",
-                )
-
-        process_btn = gr.Button("🚀 Xử lý", variant="primary", size="lg")
-        status_output = gr.Textbox(label="Trạng thái", interactive=False)
-
-        gr.Markdown("---")
-        gr.Markdown("## Kết quả")
-
-        with gr.Row():
-            with gr.Column(scale=2):
-                title_output = gr.Textbox(label="Tiêu đề", interactive=False)
-                content_output = gr.Textbox(
-                    label="Nội dung tóm tắt (có thể sửa trước khi export)",
-                    lines=8,
-                    interactive=True,
-                )
-
-            with gr.Column(scale=1):
-                image_gallery = gr.Gallery(
-                    label="Ảnh minh hoạ",
-                    columns=2,
-                    height=300,
-                )
-
-        with gr.Row():
-            json_preview = gr.Code(
-                label="JSON Preview", language="json", lines=10
-            )
-
-        with gr.Row():
-            export_btn = gr.Button(
-                "📦 Export JSON", variant="secondary", size="lg"
-            )
-            export_status = gr.Textbox(label="Export", interactive=False)
-
-        # Wire events
-        process_btn.click(
-            fn=process_url,
-            inputs=[url_input, llm_mode],
-            outputs=[
-                title_output,
-                content_output,
-                image_gallery,
-                status_output,
-                json_preview,
-            ],
-        )
-
-        export_btn.click(
-            fn=export_result,
-            inputs=[title_output, content_output, json_preview],
-            outputs=[export_status],
-        )
-
-    return app
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 if __name__ == "__main__":
-    app = build_ui()
-    app.launch(server_name="0.0.0.0", server_port=7860)
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=7860)
