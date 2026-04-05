@@ -79,6 +79,11 @@ def summarize_article(
         "max_tokens": 1000,
     }
 
+    # Custom base URL (DashScope, Azure, etc.)
+    api_base_url = config.get("api_base_url", "")
+    if api_base_url:
+        kwargs["api_base"] = api_base_url
+
     # Set num_ctx for Ollama to avoid silent context truncation
     provider = config.get("llm_provider", "openai")
     if provider == "ollama":

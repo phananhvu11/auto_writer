@@ -21,6 +21,7 @@ DEFAULT_CONFIG = {
     "llm_model": "gpt-4o",
     "system_prompt": DEFAULT_SYSTEM_PROMPT,
     "ollama_num_ctx": 4096,
+    "api_base_url": "",  # Custom base URL (e.g. DashScope, Azure)
     "api_keys": {
         "openai": os.getenv("OPENAI_API_KEY", ""),
         "anthropic": os.getenv("ANTHROPIC_API_KEY", ""),

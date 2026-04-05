@@ -1,7 +1,7 @@
 import json
 from unittest.mock import patch
 
-from app import build_ui, export_result, process_url, save_settings
+from app import build_ui, export_result, process_url
 
 
 class TestProcessUrl:
@@ -13,7 +13,7 @@ class TestProcessUrl:
             "llm_provider": "openai",
             "llm_model": "gpt-4o",
             "system_prompt": "Test",
-            "api_keys": {"openai": "", "anthropic": ""},
+            "api_keys": {"openai": "sk-test", "anthropic": ""},
         }
         mock_process.return_value = {
             "title": "Tiêu đề",
@@ -22,8 +22,7 @@ class TestProcessUrl:
         }
 
         title, content, images, status, json_str = process_url(
-            "http://example.com/article",
-            "openai", "gpt-4o", "Test", "sk-key", "",
+            "http://example.com/article", "Cloud AI",
         )
 
         assert title == "Tiêu đề"
@@ -31,9 +30,7 @@ class TestProcessUrl:
         assert "Hoàn tất" in status
 
     def test_empty_url(self):
-        title, content, images, status, json_str = process_url(
-            "", "openai", "gpt-4o", "Test", "", "",
-        )
+        title, content, images, status, json_str = process_url("", "Cloud AI")
         assert "Vui lòng nhập URL" in status
 
     @patch("app.process_article")
@@ -41,6 +38,7 @@ class TestProcessUrl:
     @patch("app.save_config")
     def test_pipeline_error(self, mock_save, mock_load, mock_process):
         from src.orchestrator import PipelineError
+
         mock_load.return_value = {
             "llm_provider": "openai", "llm_model": "gpt-4o",
             "system_prompt": "T", "api_keys": {"openai": "", "anthropic": ""},
@@ -48,12 +46,28 @@ class TestProcessUrl:
         mock_process.side_effect = PipelineError("404", stage="scrape")
 
         title, content, images, status, json_str = process_url(
-            "http://example.com/missing",
-            "openai", "gpt-4o", "Test", "", "",
+            "http://example.com/missing", "Cloud AI",
         )
 
         assert "scrape" in status
         assert "❌" in status
+
+    @patch("app.process_article")
+    @patch("app.load_config")
+    @patch("app.save_config")
+    def test_local_mode_sets_ollama(self, mock_save, mock_load, mock_process):
+        mock_load.return_value = {
+            "llm_provider": "openai", "llm_model": "gpt-4o",
+            "system_prompt": "T", "api_keys": {},
+        }
+        mock_process.return_value = {
+            "title": "T", "content": "C", "images": [],
+        }
+
+        process_url("http://example.com/article", "Local AI (Ollama)")
+
+        saved_config = mock_save.call_args[0][0]
+        assert saved_config["llm_provider"] == "ollama"
 
 
 class TestExportResult:
@@ -72,18 +86,6 @@ class TestExportResult:
     def test_export_empty(self):
         status = export_result("", "", "")
         assert "Chưa có kết quả" in status
-
-
-class TestSaveSettings:
-    @patch("app.save_config")
-    @patch("app.load_config")
-    def test_save(self, mock_load, mock_save):
-        mock_load.return_value = {
-            "llm_provider": "openai", "llm_model": "gpt-4o",
-            "system_prompt": "T", "api_keys": {"openai": "", "anthropic": ""},
-        }
-        status = save_settings("ollama", "llama3", "Prompt", "", "")
-        assert "Đã lưu" in status
 
 
 class TestBuildUI:
