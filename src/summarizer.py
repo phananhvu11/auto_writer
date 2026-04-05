@@ -23,7 +23,10 @@ def _build_model_string(config: dict) -> str:
     elif provider == "anthropic":
         return f"anthropic/{model}"
     elif provider == "openai":
-        return model  # LiteLLM uses raw model name for OpenAI
+        # Custom base URL (DashScope etc.) needs openai/ prefix for LiteLLM
+        if config.get("api_base_url"):
+            return f"openai/{model}"
+        return model
     else:
         return model
 

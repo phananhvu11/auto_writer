@@ -1,4 +1,5 @@
 import ipaddress
+import re
 import socket
 import urllib.parse
 
@@ -10,6 +11,21 @@ from src.errors import ErrorCode, ScrapeError
 
 MIN_WORD_COUNT = 100
 USER_AGENT = "Mozilla/5.0 (compatible; AutoWriter/1.0)"
+
+
+def _clean_text(text: str) -> str:
+    """Remove markdown image links, captions, and leftover artifacts."""
+    # Remove ![alt](url) markdown images
+    text = re.sub(r'!\[([^\]]*)\]\([^)]+\)', '', text)
+    # Remove standalone image URLs on their own line
+    text = re.sub(r'^https?://\S+\.(jpg|jpeg|png|gif|webp)\S*$', '', text, flags=re.MULTILINE)
+    # Remove photo credit lines: "Ảnh: Name" or "Ảnh: Name/Source"
+    text = re.sub(r'^Ảnh:\s*.+$', '', text, flags=re.MULTILINE)
+    # Remove "Video: Source" lines
+    text = re.sub(r'^Video:\s*.+$', '', text, flags=re.MULTILINE)
+    # Collapse multiple blank lines
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    return text.strip()
 
 
 def _validate_url(url: str) -> None:
@@ -70,22 +86,78 @@ def _extract_trafilatura(html_content: str, url: str) -> tuple[str, str, list[st
     if not result:
         return None
 
-    title = result.get("title", "") or ""
-    text = result.get("text", "") or ""
+    # trafilatura 2.0 returns Document object, not dict
+    if hasattr(result, "as_dict"):
+        title = getattr(result, "title", "") or ""
+        text = getattr(result, "text", "") or ""
+        image = getattr(result, "image", "") or ""
+    else:
+        title = result.get("title", "") or ""
+        text = result.get("text", "") or ""
+        image = result.get("image", "") or ""
 
     if len(text.split()) < MIN_WORD_COUNT:
         return None
 
     image_urls = []
-    images = result.get("images", [])
-    if isinstance(images, list):
-        for img in images:
-            if isinstance(img, dict) and img.get("src"):
-                image_urls.append(img["src"])
-            elif isinstance(img, str):
-                image_urls.append(img)
+    if image:
+        image_urls.append(image)
 
     return title, text, image_urls
+
+
+def _extract_article_images(html_content: str, url: str) -> list[str]:
+    """Extract all meaningful images from article HTML."""
+    try:
+        doc = lxml_html.fromstring(html_content)
+    except Exception:
+        return []
+
+    parsed_base = urllib.parse.urlparse(url)
+    base_url = f"{parsed_base.scheme}://{parsed_base.netloc}"
+
+    image_urls = []
+    seen = set()
+
+    # Skip og:image — it's typically a duplicate of the first article image
+
+    # Get images from article body — common news site patterns
+    selectors = [
+        "//article//img",
+        "//div[contains(@class,'article')]//img",
+        "//div[contains(@class,'content')]//img",
+        "//div[contains(@class,'body')]//img",
+        "//div[contains(@class,'detail')]//img",
+        "//div[contains(@class,'fck')]//img",
+    ]
+
+    for selector in selectors:
+        for img in doc.xpath(selector):
+            # Try data-src (lazy load), then src
+            src = img.get("data-src") or img.get("src") or ""
+            src = src.strip()
+            if not src or src.startswith("data:"):
+                continue
+
+            # Make absolute URL
+            if src.startswith("//"):
+                src = parsed_base.scheme + ":" + src
+            elif src.startswith("/"):
+                src = base_url + src
+
+            # Skip tiny icons, avatars, logos
+            width = img.get("width", "")
+            height = img.get("height", "")
+            if width and width.isdigit() and int(width) < 100:
+                continue
+            if height and height.isdigit() and int(height) < 100:
+                continue
+
+            if src not in seen:
+                seen.add(src)
+                image_urls.append(src)
+
+    return image_urls
 
 
 def _extract_newspaper(url: str) -> tuple[str, str, list[str]] | None:
@@ -137,6 +209,38 @@ def _extract_ogmeta(html_content: str, url: str) -> tuple[str, str, list[str]] |
     return og_title, og_description, image_urls
 
 
+def _fallback_title(html_content: str) -> str:
+    """Extract title from og:title, <title> tag, or <h1> tag."""
+    try:
+        doc = lxml_html.fromstring(html_content)
+
+        # Try og:title first
+        for meta in doc.xpath("//meta[@property='og:title']"):
+            content = meta.get("content", "").strip()
+            if content:
+                return content
+
+        # Try <title> tag
+        title_els = doc.xpath("//title/text()")
+        if title_els:
+            title = title_els[0].strip()
+            # Remove site name suffix like " - VnExpress"
+            for sep in [" - ", " | ", " :: ", " – "]:
+                if sep in title:
+                    title = title.split(sep)[0].strip()
+            if title:
+                return title
+
+        # Try <h1>
+        h1_els = doc.xpath("//h1//text()")
+        if h1_els:
+            return " ".join(t.strip() for t in h1_els if t.strip())
+    except Exception:
+        pass
+
+    return "Không có tiêu đề"
+
+
 def scrape_article(url: str) -> dict:
     """
     Scrape a news article from URL.
@@ -150,23 +254,33 @@ def scrape_article(url: str) -> dict:
     _validate_url(url)
     html_content = _fetch_html(url)
 
+    # Extract all article images from HTML (shared across tiers)
+    all_images = _extract_article_images(html_content, url)
+
     # Tier 1: trafilatura
     result = _extract_trafilatura(html_content, url)
     if result:
         title, text, image_urls = result
-        return {"title": title, "text": text, "image_urls": image_urls}
+        if not title:
+            title = _fallback_title(html_content)
+        # Merge: trafilatura images + HTML images, deduplicated
+        merged_images = list(dict.fromkeys(image_urls + all_images))
+        return {"title": title, "text": _clean_text(text), "image_urls": merged_images}
 
     # Tier 2: newspaper4k
     result = _extract_newspaper(url)
     if result:
         title, text, image_urls = result
-        return {"title": title, "text": text, "image_urls": image_urls}
+        if not title:
+            title = _fallback_title(html_content)
+        merged_images = list(dict.fromkeys(image_urls + all_images))
+        return {"title": title, "text": _clean_text(text), "image_urls": merged_images}
 
     # Tier 3: og:meta (last resort, no word count minimum)
     result = _extract_ogmeta(html_content, url)
     if result:
         title, text, image_urls = result
-        return {"title": title, "text": text, "image_urls": image_urls}
+        return {"title": title, "text": _clean_text(text), "image_urls": image_urls}
 
     raise ScrapeError(
         "No extractable content after all fallbacks", ErrorCode.EXTRACTION_EMPTY

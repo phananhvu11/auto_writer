@@ -28,7 +28,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Images from the article are downloaded to an organized local directory (slug-based path) and non-zero valid files
   3. When a primary extractor fails, the system automatically falls back to the next extractor in the chain (trafilatura → newspaper4k → og:meta)
   4. When a URL is paywalled, returns 404, or is JS-heavy with no extractable content, the system returns a clear error message rather than passing garbage downstream
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Project scaffold + scraper service with 3-tier fallback chain and error handling
+- [ ] 01-02-PLAN.md — Image downloader service with Referer header, Pillow validation, and slug-based organized storage
 
 ### Phase 2: LLM Integration
 **Goal**: Article text can be summarized in Vietnamese (100-200 words) using either a cloud or local LLM, with configurable provider, model, and prompt
@@ -71,7 +75,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scraper and Image Downloader | 0/? | Not started | - |
+| 1. Scraper and Image Downloader | 0/2 | Planned | - |
 | 2. LLM Integration | 0/? | Not started | - |
 | 3. Orchestrator and JSON Export | 0/? | Not started | - |
 | 4. Gradio UI | 0/? | Not started | - |

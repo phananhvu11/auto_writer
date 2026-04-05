@@ -8,6 +8,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
+    @font-face {
+      font-family: 'Montserrat';
+      src: url('/static/fonts/Montserrat-ExtraBold.ttf') format('truetype');
+      font-weight: 800;
+      font-style: normal;
+    }
     :root {
       --bg-primary: #0a0a0b;
       --bg-secondary: #111113;
@@ -38,7 +44,6 @@
       overflow-x: hidden;
     }
 
-    /* Subtle grain texture */
     body::before {
       content: '';
       position: fixed;
@@ -49,98 +54,50 @@
       z-index: 9999;
     }
 
-    /* ═══ HEADER ═══ */
     header {
       border-bottom: 1px solid var(--border);
       padding: 0 clamp(1.5rem, 4vw, 4rem);
-      position: sticky;
-      top: 0;
-      z-index: 100;
+      position: sticky; top: 0; z-index: 100;
       background: rgba(10, 10, 11, 0.85);
       backdrop-filter: blur(20px) saturate(1.2);
-      -webkit-backdrop-filter: blur(20px) saturate(1.2);
     }
 
     .header-inner {
-      max-width: 1200px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 64px;
+      max-width: 1200px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; height: 64px;
     }
 
     .logo {
-      font-family: 'Playfair Display', serif;
-      font-weight: 900;
-      font-size: 1.4rem;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
+      font-family: 'Playfair Display', serif; font-weight: 900; font-size: 1.4rem;
+      letter-spacing: -0.02em; display: flex; align-items: center; gap: 0.6rem;
     }
 
     .logo-mark {
-      width: 28px;
-      height: 28px;
-      background: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Playfair Display', serif;
-      font-weight: 900;
-      font-size: 0.85rem;
+      width: 28px; height: 28px; background: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Playfair Display', serif; font-weight: 900; font-size: 0.85rem;
       color: var(--bg-primary);
       clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     }
 
     .mode-toggle {
-      display: flex;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 100px;
-      padding: 3px;
-      gap: 2px;
+      display: flex; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 100px; padding: 3px; gap: 2px;
     }
 
     .mode-btn {
-      padding: 6px 16px;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.78rem;
-      font-weight: 500;
-      border-radius: 100px;
-      cursor: pointer;
-      transition: var(--transition);
-      letter-spacing: 0.02em;
+      padding: 6px 16px; border: none; background: transparent;
+      color: var(--text-secondary); font-family: 'DM Sans', sans-serif;
+      font-size: 0.78rem; font-weight: 500; border-radius: 100px;
+      cursor: pointer; transition: var(--transition); letter-spacing: 0.02em;
     }
 
-    .mode-btn.active {
-      background: var(--accent);
-      color: var(--bg-primary);
-      font-weight: 700;
-    }
+    .mode-btn.active { background: var(--accent); color: var(--bg-primary); font-weight: 700; }
+    .mode-btn:hover:not(.active) { color: var(--text-primary); background: var(--bg-hover); }
 
-    .mode-btn:hover:not(.active) {
-      color: var(--text-primary);
-      background: var(--bg-hover);
-    }
+    main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(1.5rem, 4vw, 4rem); }
 
-    /* ═══ MAIN ═══ */
-    main {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 0 clamp(1.5rem, 4vw, 4rem);
-    }
-
-    /* ═══ HERO INPUT ═══ */
-    .hero {
-      padding: 4rem 0 3rem;
-      animation: fadeUp 0.6s ease-out;
-    }
+    .hero { padding: 4rem 0 3rem; animation: fadeUp 0.6s ease-out; }
 
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(20px); }
@@ -148,351 +105,287 @@
     }
 
     .hero-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      letter-spacing: 0.15em;
-      color: var(--accent);
-      margin-bottom: 1.2rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+      text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent);
+      margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.5rem;
     }
-
-    .hero-label::before {
-      content: '';
-      width: 24px;
-      height: 1px;
-      background: var(--accent);
-    }
+    .hero-label::before { content: ''; width: 24px; height: 1px; background: var(--accent); }
 
     .input-group {
-      display: flex;
-      gap: 0;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      transition: border-color var(--transition), box-shadow var(--transition);
+      display: flex; gap: 0; border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; transition: border-color var(--transition), box-shadow var(--transition);
       background: var(--bg-card);
     }
-
-    .input-group:focus-within {
-      border-color: var(--accent-dim);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
+    .input-group:focus-within { border-color: var(--accent-dim); box-shadow: 0 0 0 3px var(--accent-glow); }
 
     .url-input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      padding: 1rem 1.4rem;
-      color: var(--text-primary);
-      font-family: 'DM Sans', sans-serif;
-      font-size: 1rem;
-      outline: none;
+      flex: 1; background: transparent; border: none; padding: 1rem 1.4rem;
+      color: var(--text-primary); font-family: 'DM Sans', sans-serif; font-size: 1rem; outline: none;
     }
-
-    .url-input::placeholder {
-      color: var(--text-muted);
-    }
+    .url-input::placeholder { color: var(--text-muted); }
 
     .submit-btn {
-      background: var(--accent);
-      color: var(--bg-primary);
-      border: none;
-      padding: 1rem 2rem;
-      font-family: 'DM Sans', sans-serif;
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      letter-spacing: 0.04em;
-      transition: var(--transition);
-      white-space: nowrap;
+      background: var(--accent); color: var(--bg-primary); border: none;
+      padding: 1rem 2rem; font-family: 'DM Sans', sans-serif; font-weight: 700;
+      font-size: 0.85rem; cursor: pointer; letter-spacing: 0.04em;
+      transition: var(--transition); white-space: nowrap;
     }
+    .submit-btn:hover:not(:disabled) { background: #d4b87a; }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .submit-btn:hover:not(:disabled) {
-      background: #d4b87a;
-    }
-
-    .submit-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    /* ═══ STATUS BAR ═══ */
     .status-bar {
-      margin-top: 1rem;
-      display: none;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1rem;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      font-size: 0.85rem;
-      animation: fadeUp 0.3s ease-out;
+      margin-top: 1rem; display: none; align-items: center; gap: 0.75rem;
+      padding: 0.75rem 1rem; background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); font-size: 0.85rem; animation: fadeUp 0.3s ease-out;
     }
-
     .status-bar.visible { display: flex; }
     .status-bar.success { border-color: var(--success); color: var(--success); }
     .status-bar.error { border-color: var(--error); color: var(--error); }
     .status-bar.loading { color: var(--accent); }
 
     .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+      width: 16px; height: 16px; border: 2px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
     }
-
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .progress-track {
-      flex: 1;
-      height: 2px;
-      background: var(--border);
-      border-radius: 2px;
-      overflow: hidden;
-    }
+    .progress-track { flex: 1; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; width: 0%; transition: width 0.5s ease-out; }
 
-    .progress-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 2px;
-      width: 0%;
-      transition: width 0.5s ease-out;
-    }
-
-    /* ═══ RESULT ═══ */
-    .result-section {
-      display: none;
-      padding-bottom: 4rem;
-      animation: fadeUp 0.5s ease-out;
-    }
-
-    .result-section.visible { display: block; }
+    /* Steps — always visible */
+    .step-section { padding-bottom: 2rem; }
 
     .section-divider {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin: 2.5rem 0 2rem;
+      display: flex; align-items: center; gap: 1rem; margin: 2.5rem 0 2rem;
     }
-
-    .section-divider::before,
-    .section-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
+    .section-divider::before, .section-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
     .section-divider span {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem;
+      text-transform: uppercase; letter-spacing: 0.2em; color: var(--text-muted);
+    }
+
+    .step-number {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+      color: var(--bg-primary); font-size: 0.7rem; font-weight: 700; margin-right: 0.4rem;
+    }
+
+    .result-title {
+      font-family: 'Playfair Display', serif; font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 700; line-height: 1.25; margin-bottom: 1.5rem; letter-spacing: -0.01em;
+    }
+
+    .summary-label {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem;
+      text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 0.6rem;
+    }
+
+    .article-text {
+      width: 100%; min-height: 250px; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.2rem; color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif; font-size: 0.92rem; line-height: 1.75;
+      resize: vertical; outline: none; transition: border-color var(--transition);
+    }
+    .article-text:focus { border-color: var(--accent-dim); }
+
+    .meta-row {
+      display: flex; gap: 1.5rem; margin-top: 0.8rem; font-size: 0.78rem; color: var(--text-secondary);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      color: var(--text-muted);
     }
 
-    .result-grid {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 2rem;
+    .action-bar {
+      margin-top: 1.5rem; display: flex; align-items: center; gap: 1rem;
     }
 
+    .action-btn {
+      background: var(--accent); color: var(--bg-primary); border: none;
+      padding: 0.75rem 2rem; font-family: 'DM Sans', sans-serif; font-weight: 700;
+      font-size: 0.85rem; cursor: pointer; border-radius: var(--radius);
+      letter-spacing: 0.03em; transition: var(--transition);
+    }
+    .action-btn:hover:not(:disabled) { background: #d4b87a; }
+    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .action-btn.secondary {
+      background: transparent; border: 1px solid var(--border); color: var(--text-secondary);
+    }
+    .action-btn.secondary:hover { border-color: var(--text-secondary); color: var(--text-primary); }
+
+    /* Result section */
+    .result-grid { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
     @media (max-width: 768px) {
       .result-grid { grid-template-columns: 1fr; }
     }
-
-    /* Title */
-    .result-title {
-      font-family: 'Playfair Display', serif;
-      font-size: clamp(1.6rem, 3vw, 2.2rem);
-      font-weight: 700;
-      line-height: 1.25;
-      color: var(--text-primary);
-      margin-bottom: 1.5rem;
-      letter-spacing: -0.01em;
-    }
-
-    /* Summary */
-    .summary-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
-      text-transform: uppercase;
-      letter-spacing: 0.15em;
-      color: var(--text-muted);
-      margin-bottom: 0.6rem;
+    @media (max-width: 900px) {
+      /* Step 2 split layout stacks on mobile */
+      .vc-split { grid-template-columns: 1fr !important; }
+      .vc-split .vc-preview-col { order: -1; }
     }
 
     .summary-textarea {
-      width: 100%;
-      min-height: 200px;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.2rem;
-      color: var(--text-primary);
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.95rem;
-      line-height: 1.7;
-      resize: vertical;
-      outline: none;
-      transition: border-color var(--transition);
+      width: 100%; min-height: 200px; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.2rem; color: var(--text-primary);
+      font-family: 'DM Sans', sans-serif; font-size: 0.95rem; line-height: 1.7;
+      resize: vertical; outline: none; transition: border-color var(--transition);
     }
+    .summary-textarea:focus { border-color: var(--accent-dim); }
 
-    .summary-textarea:focus {
-      border-color: var(--accent-dim);
-    }
-
-    /* Images sidebar */
-    .images-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .images-panel .summary-label { margin-bottom: 0; }
-
-    .image-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-    }
-
+    .images-panel { display: flex; flex-direction: column; gap: 1rem; }
+    .image-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
     .image-thumb {
-      aspect-ratio: 4/3;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      position: relative;
+      aspect-ratio: 4/3; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
     }
-
-    .image-thumb img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.4s ease;
-    }
-
+    .image-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
     .image-thumb:hover img { transform: scale(1.05); }
-
     .no-images {
-      grid-column: 1 / -1;
-      padding: 2rem;
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      border: 1px dashed var(--border);
-      border-radius: var(--radius);
+      grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-muted);
+      font-size: 0.85rem; border: 1px dashed var(--border); border-radius: var(--radius);
     }
 
-    /* JSON Preview */
-    .json-section {
-      margin-top: 2rem;
-    }
-
+    .json-section { margin-top: 2rem; }
     .json-toggle {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      cursor: pointer;
-      color: var(--text-secondary);
-      font-size: 0.8rem;
-      font-family: 'JetBrains Mono', monospace;
-      background: none;
-      border: none;
-      padding: 0.5rem 0;
-      transition: color var(--transition);
+      display: flex; align-items: center; gap: 0.5rem; cursor: pointer;
+      color: var(--text-secondary); font-size: 0.8rem; font-family: 'JetBrains Mono', monospace;
+      background: none; border: none; padding: 0.5rem 0; transition: color var(--transition);
     }
-
     .json-toggle:hover { color: var(--text-primary); }
-
-    .json-toggle .arrow {
-      transition: transform var(--transition);
-      font-size: 0.6rem;
-    }
-
+    .json-toggle .arrow { transition: transform var(--transition); font-size: 0.6rem; }
     .json-toggle.open .arrow { transform: rotate(90deg); }
 
     .json-pre {
-      display: none;
-      margin-top: 0.75rem;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.2rem;
-      overflow-x: auto;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
-      line-height: 1.6;
-      color: var(--text-secondary);
-      max-height: 400px;
-      overflow-y: auto;
+      display: none; margin-top: 0.75rem; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.2rem; overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.6;
+      color: var(--text-secondary); max-height: 400px; overflow-y: auto;
     }
-
     .json-pre.visible { display: block; }
-
     .json-pre .key { color: var(--accent); }
     .json-pre .string { color: #7ec89e; }
 
-    /* Export bar */
     .export-bar {
-      margin-top: 2rem;
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding: 1rem 1.2rem;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
+      margin-top: 2rem; display: flex; align-items: center; gap: 1rem;
+      padding: 1rem 1.2rem; background: var(--bg-card); border: 1px solid var(--border);
       border-radius: var(--radius);
     }
-
-    .export-btn {
-      background: var(--accent);
-      color: var(--bg-primary);
-      border: none;
-      padding: 0.7rem 1.8rem;
-      font-family: 'DM Sans', sans-serif;
-      font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
-      border-radius: var(--radius);
-      letter-spacing: 0.03em;
-      transition: var(--transition);
-    }
-
-    .export-btn:hover { background: #d4b87a; }
-
-    .export-msg {
-      font-size: 0.82rem;
-      color: var(--text-secondary);
-    }
-
+    .export-msg { font-size: 0.82rem; color: var(--text-secondary); }
     .export-msg.success { color: var(--success); }
 
-    /* Footer */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 1.5rem;
-      text-align: center;
-      font-size: 0.72rem;
-      color: var(--text-muted);
+    /* ═══ Thumbnails ═══ */
+    .vc-thumb {
+      width: 70px; height: 52px; border-radius: 4px; overflow: hidden;
+      border: 2px solid var(--border); cursor: pointer; position: relative;
+      transition: border-color var(--transition); flex-shrink: 0;
+    }
+    .vc-thumb.active { border-color: var(--accent); }
+    .vc-thumb:hover { border-color: var(--text-secondary); }
+    .vc-thumb.dragging { opacity: 0.4; }
+    .vc-thumb.drag-over { border-color: var(--success); }
+    .vc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vc-thumb-idx {
+      position: absolute; top: 2px; left: 2px; background: rgba(0,0,0,0.7);
+      color: #fff; font-size: 0.6rem; padding: 1px 5px; border-radius: 3px;
       font-family: 'JetBrains Mono', monospace;
+    }
+    .vc-thumb-rm {
+      position: absolute; top: 1px; right: 1px; background: rgba(0,0,0,0.7);
+      color: #fff; border: none; cursor: pointer; font-size: 0.65rem;
+      width: 16px; height: 16px; border-radius: 3px; display: flex;
+      align-items: center; justify-content: center; opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .vc-thumb:hover .vc-thumb-rm { opacity: 1; }
+
+    /* ═══ Video Creator Form ═══ */
+    .vc-select, .vc-input {
+      width: 100%; background: var(--bg-input); color: var(--text-primary);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 0.6rem 0.8rem; font-family: 'DM Sans', sans-serif; font-size: 0.85rem;
+      outline: none; transition: border-color var(--transition);
+    }
+    .vc-select:focus, .vc-input:focus { border-color: var(--accent-dim); }
+    .vc-range {
+      width: 100%; accent-color: var(--accent); cursor: pointer; margin-top: 0.3rem;
+    }
+    .media-item {
+      display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .media-item:last-child { border-bottom: none; }
+    .media-thumb { width: 60px; height: 40px; border-radius: 4px; overflow: hidden; flex-shrink: 0; background: #000; }
+    .media-thumb video { width: 100%; height: 100%; object-fit: cover; }
+    .media-info { flex: 1; min-width: 0; }
+    .media-name { display: block; font-size: 0.8rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .media-actions { display: flex; gap: 0.3rem; }
+    .media-actions a, .media-actions button {
+      width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--bg-input); color: var(--text-secondary); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; font-size: 0.7rem;
+      text-decoration: none; transition: var(--transition);
+    }
+    .media-actions a:hover, .media-actions button:hover {
+      border-color: var(--accent); color: var(--text-primary);
+    }
+
+    /* ═══ CAROUSEL ═══ */
+    .carousel-wrapper {
+      position: relative; border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; background: var(--bg-input); margin-top: 0.6rem;
+    }
+    .carousel-track {
+      display: flex; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .carousel-slide {
+      min-width: 100%; position: relative;
+    }
+    .carousel-slide img {
+      width: 100%; height: 300px; object-fit: contain; background: #000;
+      display: block;
+    }
+    .carousel-slide .slide-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 0.5rem 0.8rem; background: rgba(0,0,0,0.7);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+      color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .carousel-nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 36px; height: 36px; border-radius: 50%;
+      background: rgba(0,0,0,0.6); border: 1px solid var(--border);
+      color: var(--text-primary); font-size: 1rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--transition); z-index: 2;
+    }
+    .carousel-nav:hover { background: rgba(0,0,0,0.85); border-color: var(--accent); }
+    .carousel-nav.prev { left: 8px; }
+    .carousel-nav.next { right: 8px; }
+    .carousel-counter {
+      position: absolute; top: 10px; right: 10px;
+      padding: 3px 10px; border-radius: 100px;
+      background: rgba(0,0,0,0.7); border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+      color: var(--text-secondary); z-index: 2;
+    }
+    .carousel-empty {
+      height: 200px; display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: 0.85rem;
+    }
+
+    /* Step 1 layout */
+    .step1-grid {
+      display: grid; grid-template-columns: 1fr 400px; gap: 2rem;
+    }
+    @media (max-width: 900px) { .step1-grid { grid-template-columns: 1fr; } }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 1.5rem; text-align: center;
+      font-size: 0.72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;
       letter-spacing: 0.05em;
     }
 
-    /* Scrollbar */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--border-focus); }
-
-    /* Selection */
     ::selection { background: var(--accent); color: var(--bg-primary); }
   </style>
 </head>
@@ -500,10 +393,7 @@
 
   <header>
     <div class="header-inner">
-      <div class="logo">
-        <div class="logo-mark">A</div>
-        Auto Writer
-      </div>
+      <div class="logo"><div class="logo-mark">A</div> Auto Writer</div>
       <div class="mode-toggle">
         <button class="mode-btn active" data-mode="cloud" onclick="setMode('cloud')">Cloud AI</button>
         <button class="mode-btn" data-mode="local" onclick="setMode('local')">Local AI</button>
@@ -512,89 +402,240 @@
   </header>
 
   <main>
+    <!-- STEP 0: URL Input -->
     <section class="hero">
       <div class="hero-label">Paste article URL</div>
       <div class="input-group">
-        <input
-          type="url"
-          class="url-input"
-          id="urlInput"
-          placeholder="https://vnexpress.net/..."
-          autocomplete="off"
-          spellcheck="false"
-        >
-        <button class="submit-btn" id="submitBtn" onclick="processArticle()">
-          XỬ LÝ
-        </button>
+        <input type="url" class="url-input" id="urlInput" placeholder="https://vnexpress.net/..." autocomplete="off" spellcheck="false">
+        <button class="submit-btn" id="scrapeBtn" onclick="scrapeArticle()">SCRAPE</button>
       </div>
-
       <div class="status-bar" id="statusBar">
         <div class="spinner" id="spinner"></div>
-        <span id="statusText">Đang xử lý...</span>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
+        <span id="statusText"></span>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
       </div>
     </section>
 
-    <section class="result-section" id="resultSection">
-      <div class="section-divider"><span>Kết quả</span></div>
+    <!-- STEP 1: Review scraped content -->
+    <section class="step-section" id="step1">
+      <div class="section-divider"><span><span class="step-number">1</span> Nội dung bài báo</span></div>
 
-      <h1 class="result-title" id="resultTitle"></h1>
+      <h1 class="result-title" id="scrapeTitle"></h1>
 
-      <div class="result-grid">
+      <div class="step1-grid">
         <div>
-          <div class="summary-label">Tóm tắt — có thể chỉnh sửa</div>
-          <textarea class="summary-textarea" id="summaryText"></textarea>
-
-          <div class="json-section">
-            <button class="json-toggle" id="jsonToggle" onclick="toggleJson()">
-              <span class="arrow">▶</span> JSON Preview
-            </button>
-            <pre class="json-pre" id="jsonPre"></pre>
+          <div class="summary-label">Nội dung gốc — kiểm tra trước khi tóm tắt</div>
+          <textarea class="article-text" id="scrapeText"></textarea>
+          <div class="meta-row">
+            <span id="wordCount"></span>
+            <span id="imageCount"></span>
           </div>
         </div>
 
-        <div class="images-panel">
-          <div class="summary-label">Ảnh minh hoạ</div>
-          <div class="image-grid" id="imageGrid">
-            <div class="no-images">Chưa có ảnh</div>
+        <div>
+          <div class="summary-label">Ảnh trong bài</div>
+          <div class="carousel-wrapper" id="carouselWrapper">
+            <div class="carousel-empty" id="carouselEmpty">Không tìm thấy ảnh</div>
+            <div class="carousel-track" id="carouselTrack"></div>
+            <button class="carousel-nav prev" id="carouselPrev" onclick="carouselMove(-1)" style="display:none">‹</button>
+            <button class="carousel-nav next" id="carouselNext" onclick="carouselMove(1)" style="display:none">›</button>
+            <div class="carousel-counter" id="carouselCounter" style="display:none"></div>
           </div>
         </div>
       </div>
 
-      <div class="export-bar">
-        <button class="export-btn" onclick="exportJson()">EXPORT JSON</button>
+      <div class="action-bar">
+        <button class="action-btn" id="summarizeBtn" onclick="summarizeArticle()">DUYỆT → TÓM TẮT</button>
+        <button class="action-btn secondary" onclick="resetAll()">HUỶ</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Summary + Video Creator (split layout) -->
+    <section class="step-section" id="step2">
+      <div class="section-divider"><span><span class="step-number">2</span> Tóm tắt + Tạo Video</span></div>
+
+      <div class="vc-split" style="display:grid;grid-template-columns:1fr 400px;gap:2rem">
+        <!-- LEFT: Form controls -->
+        <div>
+          <!-- Images thumbnail strip + upload -->
+          <div class="summary-label">Ảnh</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:0.5rem;min-height:70px;align-items:flex-start">
+            <div id="vc-thumbs" style="display:contents"></div>
+            <label style="width:70px;height:52px;border:2px dashed var(--border);border-radius:4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.65rem;transition:border-color 0.2s;flex-shrink:0" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+              <span style="font-size:1.2rem;line-height:1">+</span>
+              <span>Thêm</span>
+              <input type="file" id="vcImageUpload" accept="image/*" multiple style="display:none" onchange="handleImageUpload(this.files)">
+            </label>
+          </div>
+
+          <!-- Title -->
+          <div class="summary-label">Tiêu đề</div>
+          <input type="text" class="url-input" id="resultTitle" style="width:100%;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:0.8rem;font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;">
+
+          <!-- Font Size -->
+          <div class="summary-label">Cỡ chữ tiêu đề: <span id="fontSizeVal">55</span>px</div>
+          <input type="range" id="fontSize" min="24" max="100" value="55" step="1" class="vc-range" oninput="document.getElementById('fontSizeVal').textContent=this.value" style="margin-bottom:0.8rem">
+
+          <!-- Description / TTS -->
+          <div class="summary-label">Nội dung TTS <span id="summaryWordCount" style="color:var(--accent);margin-left:0.5rem"></span> <span id="descStats" style="color:var(--text-muted);margin-left:0.5rem"></span></div>
+          <textarea class="summary-textarea" id="summaryText" oninput="updateSummaryWordCount()" style="min-height:140px"></textarea>
+
+          <div style="margin-top:0.5rem;display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">
+            <button class="action-btn secondary" onclick="testTTS()" id="btnTestTts" style="font-size:0.75rem;padding:0.4rem 1rem">🔊 Nghe thử</button>
+            <span id="ttsStatus" style="font-size:0.78rem;color:var(--text-muted)"></span>
+            <audio id="ttsAudio" controls style="display:none;height:28px"></audio>
+          </div>
+
+          <!-- Nguồn + Ảnh watermark -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.8rem">
+            <div>
+              <div class="summary-label">Nguồn</div>
+              <input type="text" id="watermarkSource" placeholder="VD: Vietnamnet" class="vc-input">
+            </div>
+            <div>
+              <div class="summary-label">Ảnh</div>
+              <input type="text" id="watermarkCredit" placeholder="VD: TTXVN, VGP" class="vc-input">
+            </div>
+          </div>
+
+          <!-- Overlay Mode -->
+          <div style="border:1px solid var(--border);border-radius:var(--radius);padding:0.8rem;margin-top:0.8rem;background:var(--bg-card)">
+            <div class="summary-label" style="margin-bottom:0.5rem">Overlay Mode</div>
+            <div style="display:flex;gap:1.5rem;margin-bottom:0.6rem">
+              <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.82rem;color:var(--text-secondary)">
+                <input type="radio" name="overlayMode" value="template" id="modeTemplate" checked onchange="toggleOverlayMode()"> Custom Template
+              </label>
+              <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.82rem;color:var(--text-secondary)">
+                <input type="radio" name="overlayMode" value="auto" id="modeAuto" onchange="toggleOverlayMode()"> Auto-generated
+              </label>
+            </div>
+            <div id="templateFields">
+              <div class="summary-label">Overlay PNG <span style="color:var(--text-muted)">(optional)</span></div>
+              <input type="file" id="overlayTemplate" accept="image/png" class="vc-input" style="padding:0.4rem">
+              <div style="font-size:0.7rem;color:var(--text-muted);margin:0.2rem 0 0.5rem">Default overlay loaded. Upload only to change.</div>
+              <div class="summary-label">Ngày đăng</div>
+              <input type="text" id="dateText" class="vc-input" placeholder="05.04.2026">
+            </div>
+            <div id="autoFields" style="display:none">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.8rem">
+                <div>
+                  <div class="summary-label">Màu thanh</div>
+                  <input type="color" id="barColor" value="#dc1e1e" style="width:100%;height:34px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-input);cursor:pointer">
+                </div>
+                <div>
+                  <div class="summary-label">Màu chữ</div>
+                  <input type="color" id="textColor" value="#ffffff" style="width:100%;height:34px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-input);cursor:pointer">
+                </div>
+                <div>
+                  <div class="summary-label">Vị trí</div>
+                  <select id="overlayPosition" class="vc-select">
+                    <option value="bottom" selected>Dưới cùng</option>
+                    <option value="middle">Giữa</option>
+                    <option value="top">Trên cùng</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Format + Duration -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:0.8rem">
+            <div>
+              <div class="summary-label">Định dạng</div>
+              <select id="videoFormat" class="vc-select">
+                <option value="tiktok">TikTok (9:16)</option>
+                <option value="youtube">YouTube (16:9)</option>
+              </select>
+            </div>
+            <div>
+              <div class="summary-label">Mỗi ảnh: <span id="durationVal">7</span>s</div>
+              <input type="range" id="perImageDuration" min="3" max="15" value="7" step="1" class="vc-range" oninput="document.getElementById('durationVal').textContent=this.value">
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Preview panel -->
+        <div class="vc-preview-col">
+          <div style="border:1px solid var(--border);border-radius:var(--radius);padding:0.8rem;background:var(--bg-card);position:sticky;top:80px">
+            <div class="summary-label" style="margin-bottom:0.5rem">Preview</div>
+            <div id="vc-placeholder" style="height:500px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.85rem;background:var(--bg-input);border-radius:var(--radius)">
+              Ảnh sẽ hiển thị ở đây
+            </div>
+            <canvas id="vc-canvas" style="display:none;width:100%;cursor:grab;border-radius:var(--radius);touch-action:none"></canvas>
+            <div id="vc-zoom-bar" style="display:none;align-items:center;gap:0.5rem;margin-top:0.5rem;font-size:0.75rem;color:var(--text-secondary)">
+              <span>Zoom</span>
+              <input type="range" id="vc-zoom-slider" min="30" max="300" value="100" style="flex:1;accent-color:var(--accent)">
+              <span id="vc-zoom-val">100%</span>
+              <button id="vc-zoom-reset" style="background:var(--bg-input);border:1px solid var(--border);color:var(--text-secondary);padding:2px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem">Reset</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.3rem">Drag to pan, scroll to zoom</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generate + actions -->
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1.5rem">
+        <button class="action-btn" id="videoBtn" onclick="createVideo()" style="background:#c85555;padding:0.8rem 2.5rem;font-size:0.9rem">TẠO VIDEO</button>
+        <button class="action-btn secondary" onclick="exportJson()" style="font-size:0.8rem">EXPORT JSON</button>
+        <button class="action-btn secondary" onclick="resetAll()">LÀM LẠI</button>
         <span class="export-msg" id="exportMsg"></span>
+        <span class="export-msg" id="videoMsg"></span>
       </div>
+
+      <!-- Video progress bar -->
+      <div id="videoProgress" style="display:none;margin-top:1rem;padding:1rem;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+        <div style="display:flex;align-items:center;gap:0.8rem;margin-bottom:0.5rem">
+          <div class="spinner" id="videoSpinner"></div>
+          <span id="videoProgressText" style="font-size:0.85rem;color:var(--accent)"></span>
+        </div>
+        <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+          <div id="videoProgressFill" style="height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width 0.5s ease-out"></div>
+        </div>
+      </div>
+
+      <!-- Video player + Media Library side by side -->
+      <div style="display:grid;grid-template-columns:300px 1fr;gap:1.5rem;margin-top:1.5rem">
+        <!-- Video player (vertical, left) -->
+        <div id="videoPlayer" style="display:none">
+          <div class="summary-label" style="margin-bottom:0.4rem">Video đã tạo</div>
+          <video id="videoEl" controls style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#000"></video>
+        </div>
+
+        <!-- Media Library (right, or full width if no video) -->
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:1rem;background:var(--bg-card);grid-column: span 2" id="mediaContainer">
+          <div class="summary-label" style="margin-bottom:0.6rem">Media Library</div>
+          <input type="text" id="mediaSearch" placeholder="Search" class="vc-input" style="margin-bottom:0.6rem" oninput="filterMedia(this.value)">
+          <div id="mediaLibrary" style="max-height:400px;overflow-y:auto"><span style="color:var(--text-muted);font-size:0.8rem">Loading...</span></div>
+        </div>
+      </div>
+
+      <!-- JSON data stored hidden for export -->
+      <pre id="jsonPre" style="display:none"></pre>
     </section>
   </main>
 
-  <footer>
-    auto writer &mdash; tóm tắt tin tức tự động
-  </footer>
+  <footer>auto writer &mdash; tóm tắt tin tức tự động</footer>
 
+  <script src="/static/video-creator.js"></script>
   <script>
     let currentMode = 'cloud';
+    let vcInitialized = false;
+    let scrapeData = null;
     let currentResult = null;
 
     function setMode(mode) {
       currentMode = mode;
-      document.querySelectorAll('.mode-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.mode === mode);
-      });
+      document.querySelectorAll('.mode-btn').forEach(btn =>
+        btn.classList.toggle('active', btn.dataset.mode === mode)
+      );
     }
 
     function setStatus(type, text, progress = 0) {
       const bar = document.getElementById('statusBar');
-      const spinner = document.getElementById('spinner');
-      const statusText = document.getElementById('statusText');
-      const progressFill = document.getElementById('progressFill');
-
       bar.className = 'status-bar visible ' + type;
-      statusText.textContent = text;
-      progressFill.style.width = progress + '%';
-      spinner.style.display = type === 'loading' ? 'block' : 'none';
+      document.getElementById('statusText').textContent = text;
+      document.getElementById('progressFill').style.width = progress + '%';
+      document.getElementById('spinner').style.display = type === 'loading' ? 'block' : 'none';
     }
 
     function hideStatus() {
@@ -602,98 +643,198 @@
     }
 
     function highlightJson(json) {
-      const str = JSON.stringify(json, null, 2);
-      return str.replace(
-        /("(?:\\.|[^"\\])*")\s*:/g,
-        '<span class="key">$1</span>:'
-      ).replace(
-        /:\s*("(?:\\.|[^"\\])*")/g,
-        ': <span class="string">$1</span>'
-      );
+      return JSON.stringify(json, null, 2)
+        .replace(/("(?:\\.|[^"\\])*")\s*:/g, '<span class="key">$1</span>:')
+        .replace(/:\s*("(?:\\.|[^"\\])*")/g, ': <span class="string">$1</span>');
     }
 
-    async function processArticle() {
+    let carouselIndex = 0;
+    let carouselTotal = 0;
+
+    function resetAll() {
+      scrapeData = null;
+      currentResult = null;
+      carouselIndex = 0;
+      carouselTotal = 0;
+      document.getElementById('step1').classList.remove('visible');
+      document.getElementById('step2').classList.remove('visible');
+      hideStatus();
+      document.getElementById('urlInput').value = '';
+      document.getElementById('urlInput').focus();
+    }
+
+    function buildCarousel(imageUrls) {
+      const track = document.getElementById('carouselTrack');
+      const empty = document.getElementById('carouselEmpty');
+      const prev = document.getElementById('carouselPrev');
+      const next = document.getElementById('carouselNext');
+      const counter = document.getElementById('carouselCounter');
+
+      track.innerHTML = '';
+      carouselIndex = 0;
+      carouselTotal = imageUrls.length;
+
+      if (carouselTotal === 0) {
+        empty.style.display = 'flex';
+        prev.style.display = 'none';
+        next.style.display = 'none';
+        counter.style.display = 'none';
+        return;
+      }
+
+      empty.style.display = 'none';
+      prev.style.display = 'flex';
+      next.style.display = 'flex';
+      counter.style.display = 'block';
+
+      imageUrls.forEach((url, i) => {
+        const slide = document.createElement('div');
+        slide.className = 'carousel-slide';
+        const fname = url.split('/').pop().split('?')[0];
+        slide.innerHTML = `<img src="${url}" alt="Ảnh ${i+1}" loading="lazy"><div class="slide-label">${i+1}/${carouselTotal} — ${fname}</div>`;
+        track.appendChild(slide);
+      });
+
+      updateCarousel();
+    }
+
+    function carouselMove(dir) {
+      carouselIndex = (carouselIndex + dir + carouselTotal) % carouselTotal;
+      updateCarousel();
+    }
+
+    function updateCarousel() {
+      document.getElementById('carouselTrack').style.transform = `translateX(-${carouselIndex * 100}%)`;
+      document.getElementById('carouselCounter').textContent = `${carouselIndex + 1} / ${carouselTotal}`;
+    }
+
+    // ── STEP 1: Scrape ──
+    async function scrapeArticle() {
       const url = document.getElementById('urlInput').value.trim();
       if (!url) return;
 
-      const btn = document.getElementById('submitBtn');
-      btn.disabled = true;
-      btn.textContent = '...';
+      const btn = document.getElementById('scrapeBtn');
+      btn.disabled = true; btn.textContent = '...';
 
-      document.getElementById('resultSection').classList.remove('visible');
+      document.getElementById('step1').classList.remove('visible');
+      document.getElementById('step2').classList.remove('visible');
 
-      setStatus('loading', 'Đang scrape bài báo...', 10);
+      setStatus('loading', 'Đang scrape bài báo...', 20);
 
       try {
-        const response = await fetch('/api/process', {
+        const resp = await fetch('/api/scrape', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url, mode: currentMode }),
+          body: JSON.stringify({ url }),
         });
 
-        const data = await response.json();
+        const data = await resp.json();
+        if (!resp.ok) { setStatus('error', data.detail || 'Scrape failed'); return; }
 
-        if (!response.ok) {
-          setStatus('error', data.detail || 'Lỗi không xác định');
-          return;
-        }
+        scrapeData = { ...data, url };
 
-        currentResult = data;
+        document.getElementById('scrapeTitle').textContent = data.title;
+        document.getElementById('scrapeText').value = data.text;
+        document.getElementById('wordCount').textContent = data.word_count + ' từ';
+        document.getElementById('imageCount').textContent = (data.image_urls?.length || 0) + ' ảnh';
 
-        // Fill results
-        document.getElementById('resultTitle').textContent = data.title;
-        document.getElementById('summaryText').value = data.content;
+        buildCarousel(data.image_urls || []);
 
-        // Images
-        const grid = document.getElementById('imageGrid');
-        if (data.images && data.images.length > 0) {
-          grid.innerHTML = data.images.map(path =>
-            `<div class="image-thumb"><img src="/images/${encodeURIComponent(path)}" alt="" loading="lazy"></div>`
-          ).join('');
-        } else {
-          grid.innerHTML = '<div class="no-images">Không tìm thấy ảnh minh hoạ</div>';
-        }
-
-        // JSON
-        document.getElementById('jsonPre').innerHTML = highlightJson(data);
-
-        setStatus('success', '✓ Hoàn tất', 100);
-        document.getElementById('resultSection').classList.add('visible');
+        setStatus('success', '✓ Scrape thành công — kiểm tra nội dung bên dưới', 100);
+        document.getElementById('step1').classList.add('visible');
 
         setTimeout(hideStatus, 3000);
 
       } catch (err) {
         setStatus('error', '✗ ' + err.message);
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'XỬ LÝ';
+        btn.disabled = false; btn.textContent = 'SCRAPE';
       }
     }
 
+    // ── STEP 2: Summarize ──
+    async function summarizeArticle() {
+      if (!scrapeData) return;
+
+      const btn = document.getElementById('summarizeBtn');
+      btn.disabled = true; btn.textContent = 'Đang tóm tắt...';
+
+      // Use possibly edited text from textarea
+      const editedText = document.getElementById('scrapeText').value;
+
+      setStatus('loading', 'Đang gửi tới LLM tóm tắt...', 50);
+
+      try {
+        const resp = await fetch('/api/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: scrapeData.url,
+            title: scrapeData.title,
+            text: editedText,
+            image_urls: scrapeData.image_urls || [],
+            mode: currentMode,
+          }),
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) { setStatus('error', data.detail || 'Summarize failed'); return; }
+
+        currentResult = data;
+
+        document.getElementById('resultTitle').value = data.title;
+        document.getElementById('summaryText').value = data.content;
+        updateSummaryWordCount();
+
+        document.getElementById('jsonPre').innerHTML = highlightJson(data);
+
+        // Auto-fill watermark source from article domain
+        try {
+          const domain = new URL(scrapeData.url).hostname.replace('www.', '');
+          document.getElementById('watermarkSource').value = domain;
+        } catch(e) {}
+
+        // Init video creator preview with downloaded images
+        if (!vcInitialized) { VC.init(); vcInitialized = true; }
+        VC.loadFromResult(data.images || []);
+
+        setStatus('success', '✓ Tóm tắt hoàn tất', 100);
+        document.getElementById('step2').classList.add('visible');
+
+        setTimeout(hideStatus, 3000);
+
+      } catch (err) {
+        setStatus('error', '✗ ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'DUYỆT → TÓM TẮT';
+      }
+    }
+
+    function updateSummaryWordCount() {
+      const text = document.getElementById('summaryText').value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      document.getElementById('summaryWordCount').textContent = count + ' từ';
+    }
+
     function toggleJson() {
-      const toggle = document.getElementById('jsonToggle');
-      const pre = document.getElementById('jsonPre');
-      toggle.classList.toggle('open');
-      pre.classList.toggle('visible');
+      document.getElementById('jsonToggle').classList.toggle('open');
+      document.getElementById('jsonPre').classList.toggle('visible');
     }
 
     async function exportJson() {
       if (!currentResult) return;
-
-      const edited = document.getElementById('summaryText').value;
-      currentResult.content = edited;
+      currentResult.title = document.getElementById('resultTitle').value;
+      currentResult.content = document.getElementById('summaryText').value;
 
       try {
-        const response = await fetch('/api/export', {
+        const resp = await fetch('/api/export', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(currentResult),
         });
-
-        const data = await response.json();
+        const data = await resp.json();
         const msg = document.getElementById('exportMsg');
-
-        if (response.ok) {
+        if (resp.ok) {
           msg.textContent = '✓ ' + data.path;
           msg.className = 'export-msg success';
         } else {
@@ -705,9 +846,230 @@
       }
     }
 
-    // Enter key submits
+    function setVideoProgress(text, pct) {
+      const prog = document.getElementById('videoProgress');
+      prog.style.display = 'block';
+      document.getElementById('videoProgressText').textContent = text;
+      document.getElementById('videoProgressFill').style.width = pct + '%';
+      document.getElementById('videoSpinner').style.display = pct < 100 ? 'block' : 'none';
+    }
+
+    function hideVideoProgress() {
+      document.getElementById('videoProgress').style.display = 'none';
+    }
+
+    async function createVideo() {
+      const title = document.getElementById('resultTitle').value;
+      const content = document.getElementById('summaryText').value;
+      if (!title || !content) return;
+
+      const btn = document.getElementById('videoBtn');
+      const msg = document.getElementById('videoMsg');
+      btn.disabled = true; btn.textContent = 'Đang tạo...';
+      msg.textContent = '';
+      document.getElementById('videoPlayer').style.display = 'none';
+
+      // Progress simulation
+      const steps = [
+        {pct: 10, text: 'Đang gửi yêu cầu...'},
+        {pct: 25, text: 'Đang tạo giọng đọc TTS (Vbee)...'},
+        {pct: 45, text: 'Đang tạo title overlay...'},
+        {pct: 60, text: 'Đang render video (FFmpeg)...'},
+        {pct: 75, text: 'Đang áp dụng Ken Burns effects...'},
+      ];
+      let step = 0;
+      setVideoProgress(steps[0].text, steps[0].pct);
+      const ticker = setInterval(() => {
+        step++;
+        if (step < steps.length) {
+          setVideoProgress(steps[step].text, steps[step].pct);
+        } else {
+          const cur = parseInt(document.getElementById('videoProgressFill').style.width);
+          if (cur < 90) setVideoProgress('Đang render video...', cur + 2);
+        }
+      }, 3000);
+
+      try {
+        const resp = await fetch('/api/create-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            content,
+            images: VC.getImagePaths(),
+            format: document.getElementById('videoFormat').value,
+            per_image_duration: parseFloat(document.getElementById('perImageDuration').value),
+            overlay_mode: document.querySelector('input[name="overlayMode"]:checked').value,
+            bar_color: document.getElementById('barColor').value,
+            text_color: document.getElementById('textColor').value,
+            font_size: parseInt(document.getElementById('fontSize').value),
+            position: document.getElementById('overlayPosition').value,
+            date_text: document.getElementById('dateText').value,
+            watermark_source: document.getElementById('watermarkSource').value,
+            watermark_credit: document.getElementById('watermarkCredit').value,
+            image_crops: VC.getCrops(),
+          }),
+        });
+        clearInterval(ticker);
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          setVideoProgress('✓ Video tạo xong!', 100);
+          msg.className = 'export-msg success';
+          msg.textContent = '✓ Video tạo xong';
+
+          if (data.video_url) {
+            const player = document.getElementById('videoPlayer');
+            const videoEl = document.getElementById('videoEl');
+            videoEl.src = data.video_url;
+            player.style.display = 'block';
+            // Adjust media library to sit beside video
+            document.getElementById('mediaContainer').style.gridColumn = 'span 1';
+            videoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          setTimeout(hideVideoProgress, 3000);
+          loadMedia();
+        } else {
+          setVideoProgress('✗ ' + (data.detail || 'Tạo video thất bại'), 0);
+          msg.className = 'export-msg';
+          msg.textContent = '✗ ' + (data.detail || 'Thất bại');
+        }
+      } catch (err) {
+        clearInterval(ticker);
+        setVideoProgress('✗ ' + err.message, 0);
+        msg.className = 'export-msg';
+        msg.textContent = '✗ ' + err.message;
+      } finally {
+        btn.disabled = false; btn.textContent = 'TẠO VIDEO';
+      }
+    }
+
+    // Image upload handler
+    async function handleImageUpload(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const resp = await fetch('/api/upload-image', {method: 'POST', body: fd});
+          const data = await resp.json();
+          if (resp.ok && data.path) {
+            VC.imageFiles.push({
+              url: '/images/' + encodeURIComponent(data.path),
+              localPath: data.path,
+              crop: {x: 0.5, y: 0.5, zoom: 1.0},
+            });
+          }
+        } catch (e) { console.error('Upload failed:', e); }
+      }
+      if (VC.imageFiles.length > 0) {
+        VC.loadImageIntoPreview(VC.imageFiles.length - 1);
+      }
+      VC.renderThumbnails();
+      document.getElementById('vcImageUpload').value = '';
+    }
+
+    // Overlay mode toggle
+    function toggleOverlayMode() {
+      const isTemplate = document.getElementById('modeTemplate').checked;
+      document.getElementById('templateFields').style.display = isTemplate ? '' : 'none';
+      document.getElementById('autoFields').style.display = isTemplate ? 'none' : '';
+    }
+
+    // Default date
+    (function() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      document.getElementById('dateText').value = dd + '.' + mm + '.' + d.getFullYear();
+    })();
+
+    // Description stats (chars + estimated TTS duration)
+    function updateDescStats() {
+      const text = document.getElementById('summaryText').value;
+      const chars = text.length;
+      const mins = chars / 1217;
+      const display = mins < 1 ? Math.round(mins * 60) + ' giây' : mins.toFixed(1) + ' phút';
+      document.getElementById('descStats').textContent = '· ' + chars + ' ký tự · ~' + display;
+    }
+
+    // TTS Test
+    async function testTTS() {
+      const text = document.getElementById('summaryText').value.trim();
+      if (!text) return;
+      const btn = document.getElementById('btnTestTts');
+      const status = document.getElementById('ttsStatus');
+      const audio = document.getElementById('ttsAudio');
+      btn.disabled = true; btn.textContent = '⏳ Đang tạo...';
+      status.textContent = ''; audio.style.display = 'none';
+      try {
+        const resp = await fetch('/api/test-tts', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({text}),
+        });
+        const data = await resp.json();
+        if (data.error) {
+          status.textContent = '✗ ' + data.error;
+          status.style.color = 'var(--error)';
+        } else {
+          audio.src = data.audio_url + '?t=' + Date.now();
+          audio.style.display = 'inline-block';
+          audio.play();
+          status.textContent = '✓ ' + data.duration + 's';
+          status.style.color = 'var(--success)';
+        }
+      } catch (err) {
+        status.textContent = '✗ ' + err.message;
+        status.style.color = 'var(--error)';
+      } finally {
+        btn.disabled = false; btn.textContent = '🔊 Nghe thử';
+      }
+    }
+
+    // Media Library
+    let mediaFiles = [];
+    function loadMedia() {
+      fetch('/api/videos').then(r => r.json()).then(files => {
+        mediaFiles = files;
+        renderMedia(files);
+      }).catch(() => {
+        document.getElementById('mediaLibrary').innerHTML = '<span style="color:var(--text-muted);font-size:0.8rem">Failed to load.</span>';
+      });
+    }
+    function renderMedia(files) {
+      const lib = document.getElementById('mediaLibrary');
+      if (!files.length) {
+        lib.innerHTML = '<span style="color:var(--text-muted);font-size:0.8rem">No videos yet.</span>';
+        return;
+      }
+      lib.innerHTML = files.map(f =>
+        '<div class="media-item">' +
+          '<div class="media-thumb"><video src="' + f.url + '" muted preload="metadata"></video></div>' +
+          '<div class="media-info"><span class="media-name">' + f.name.replace('.mp4','') + '</span>' +
+          '<span style="font-size:0.7rem;color:var(--text-muted)">' + f.size_mb + ' MB</span></div>' +
+          '<div class="media-actions">' +
+            '<a href="' + f.url + '" target="_blank">▶</a>' +
+            '<a href="' + f.url + '" download>↓</a>' +
+            '<button onclick="deleteMedia(\'' + f.name + '\')">✕</button>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+    }
+    function filterMedia(q) {
+      q = q.toLowerCase();
+      renderMedia(mediaFiles.filter(f => f.name.toLowerCase().includes(q)));
+    }
+    async function deleteMedia(name) {
+      await fetch('/api/videos/' + name, {method: 'DELETE'});
+      loadMedia();
+    }
+    // Init VC and load media on page load
+    VC.init(); vcInitialized = true;
+    loadMedia();
+
     document.getElementById('urlInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') processArticle();
+      if (e.key === 'Enter') scrapeArticle();
     });
   </script>
 
