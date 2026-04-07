@@ -9,6 +9,7 @@ const VC = {
   bgImg: null,
   overlayImg: null,
   overlayOpaqueY: 0,
+  overlayFullOpaqueY: 0.65,
   panX: 0.5, panY: 0.5,
   zoomLevel: 1.0,
   isDragging: false,
@@ -24,12 +25,67 @@ const VC = {
     this.loadDefaultOverlay();
   },
 
+  // Zoom out to fit full image height in viewport, center subject horizontally
+  computeCropFromFocus(focusX, focusY, imgW, imgH, bbox) {
+    const fmt = document.getElementById('videoFormat').value;
+    const W = fmt === 'youtube' ? 640 : 360;
+    const H = fmt === 'youtube' ? 360 : 640;
+    const baseScale = Math.max(W / imgW, H / imgH);
+
+    // Viewport = top to date pill position (~60% of frame)
+    const viewportH = 0.60 * H;
+
+    // Zoom so full image height fits exactly in viewport
+    // dh = imgH * baseScale * zoom = viewportH
+    let autoZoom = viewportH / (imgH * baseScale);
+    // Cap: don't zoom in beyond 1.0, don't zoom out below 0.3
+    autoZoom = Math.max(0.3, Math.min(1.0, autoZoom));
+
+    // Pan
+    let panX = 0.5, panY = 0;
+    if (autoZoom >= 1.0) {
+      // Zoom >= 1: source crop mode, use focal point
+      const sh = H / (baseScale * autoZoom);
+      const sw = W / (baseScale * autoZoom);
+      const maxSy = imgH - sh;
+      panY = maxSy > 0 ? (focusY * imgH - 0.2 * sh) / maxSy : 0;
+      panY = Math.max(0, Math.min(1, panY));
+      const maxSx = imgW - sw;
+      panX = maxSx > 0 ? (focusX * imgW - sw / 2) / maxSx : 0.5;
+      panX = Math.max(0, Math.min(1, panX));
+    } else {
+      // Zoom < 1: center subject horizontally
+      const dw = imgW * baseScale * autoZoom;
+      if (dw > W) {
+        const targetDx = W / 2 - focusX * dw;
+        panX = (W - dw) !== 0 ? Math.max(0, Math.min(1, targetDx / (W - dw))) : 0.5;
+      }
+      panY = 0; // anchor top
+    }
+
+    return { x: panX, y: panY, zoom: autoZoom };
+  },
+
+  // Fetch smart crop focal point from backend
+  async fetchSmartCrop(localPath) {
+    try {
+      const resp = await fetch('/api/smart-crop', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ image_path: localPath }),
+      });
+      if (resp.ok) return await resp.json();
+    } catch (e) { console.warn('Smart crop failed:', e); }
+    return { focus_x: 0.5, focus_y: 0.35 };
+  },
+
   // Load images from summarize result (local paths served via /images/)
   loadFromResult(images) {
     this.imageFiles = images.map((path, i) => ({
       url: '/images/' + encodeURIComponent(path),
       localPath: path,
-      crop: {x: 0.5, y: 0.5, zoom: 1.0},
+      crop: {x: 0.5, y: 0, zoom: 1.0},
+      needsAutoFit: true,
     }));
     this.activeIndex = 0;
     if (this.imageFiles.length > 0) {
@@ -47,9 +103,16 @@ const VC = {
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
+    img.onload = async () => {
       this.bgImg = img;
-      const c = this.imageFiles[index].crop;
+      const file = this.imageFiles[index];
+      // Smart crop: call backend to detect focal point, then compute crop
+      if (file.needsAutoFit) {
+        const focus = await this.fetchSmartCrop(file.localPath);
+        file.crop = this.computeCropFromFocus(focus.focus_x, focus.focus_y, img.width, img.height, focus.bbox);
+        file.needsAutoFit = false;
+      }
+      const c = file.crop;
       this.panX = c.x; this.panY = c.y; this.zoomLevel = c.zoom;
       const slider = document.getElementById('vc-zoom-slider');
       if (slider) { slider.value = Math.round(this.zoomLevel * 100); }
@@ -69,20 +132,35 @@ const VC = {
       strip.innerHTML = '';
       return;
     }
+    const effectLabels = {auto:'A', 'zoom-in':'Z+', 'zoom-out':'Z-', 'pan-left':'PL', 'pan-right':'PR'};
+    const effectKeys = Object.keys(effectLabels);
     strip.innerHTML = this.imageFiles.map((img, i) => {
       const cls = i === this.activeIndex ? 'vc-thumb active' : 'vc-thumb';
+      const eff = img.effect || 'auto';
+      const opts = effectKeys.map(e => `<option value="${e}"${e===eff?' selected':''}>${effectLabels[e]}</option>`).join('');
       return `<div class="${cls}" data-index="${i}" draggable="true">
         <img src="${img.url}">
         <span class="vc-thumb-idx">${i+1}</span>
+        <select class="vc-thumb-effect" data-index="${i}">${opts}</select>
         <button class="vc-thumb-rm" data-index="${i}">×</button>
       </div>`;
     }).join('');
+
+    // Effect selector
+    strip.querySelectorAll('.vc-thumb-effect').forEach(sel => {
+      sel.addEventListener('change', e => {
+        e.stopPropagation();
+        const idx = parseInt(sel.dataset.index);
+        this.imageFiles[idx].effect = sel.value;
+      });
+      sel.addEventListener('click', e => e.stopPropagation());
+    });
 
     // Click to select
     strip.querySelectorAll('.vc-thumb').forEach(thumb => {
       const idx = parseInt(thumb.dataset.index);
       thumb.addEventListener('click', e => {
-        if (e.target.classList.contains('vc-thumb-rm')) return;
+        if (e.target.classList.contains('vc-thumb-rm') || e.target.classList.contains('vc-thumb-effect')) return;
         this.loadImageIntoPreview(idx);
         this.renderThumbnails();
       });
@@ -158,11 +236,30 @@ const VC = {
     return 0.5;
   },
 
+  // Detect where overlay becomes fully opaque (>80% of pixels have alpha > 200)
+  detectFullOpaqueY(img) {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const cx = c.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const data = cx.getImageData(0, 0, c.width, c.height).data;
+    const scanW = Math.floor(c.width * 0.6);
+    for (let y = 0; y < c.height; y++) {
+      let count = 0;
+      for (let x = 0; x < scanW; x++) {
+        if (data[(y * c.width + x) * 4 + 3] > 200) count++;
+      }
+      if (count > scanW * 0.8) return y / c.height;
+    }
+    return 0.65;
+  },
+
   loadDefaultOverlay() {
     const img = new Image();
     img.onload = () => {
       this.overlayImg = img;
       this.overlayOpaqueY = this.detectOpaqueY(img);
+      this.overlayFullOpaqueY = this.detectFullOpaqueY(img);
       this.draw();
     };
     img.src = '/static/overlays/default.png';
@@ -189,6 +286,14 @@ const VC = {
       const sy = Math.max(0, Math.min(maxSy, this.panY * maxSy));
       ctx.drawImage(this.bgImg, sx, sy, sw, sh, 0, 0, W, H);
     } else {
+      // Background: draw image covering full frame (no black behind overlay)
+      const bgW = this.bgImg.width * baseScale;
+      const bgH = this.bgImg.height * baseScale;
+      ctx.drawImage(this.bgImg, 0, 0, this.bgImg.width, this.bgImg.height,
+        (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(0, 0, W, H);
+      // Draw positioned image on top
       const fitScale = baseScale * this.zoomLevel;
       const dw = this.bgImg.width * fitScale, dh = this.bgImg.height * fitScale;
       const dx = this.panX * (W - dw), dy = this.panY * (H - dh);
@@ -320,6 +425,10 @@ const VC = {
     }));
   },
 
+  getEffects() {
+    return this.imageFiles.map(f => f.effect || 'auto');
+  },
+
   setupEvents() {
     const canvas = this.canvas;
 
@@ -420,10 +529,17 @@ const VC = {
       document.getElementById('vc-zoom-val').textContent = e.target.value + '%';
       this.draw();
     });
-    document.getElementById('vc-zoom-reset').addEventListener('click', () => {
-      this.panX = 0.5; this.panY = 0.5; this.zoomLevel = 1.0;
-      document.getElementById('vc-zoom-slider').value = 100;
-      document.getElementById('vc-zoom-val').textContent = '100%';
+    document.getElementById('vc-zoom-reset').addEventListener('click', async () => {
+      if (this.bgImg && this.imageFiles.length > 0) {
+        const file = this.imageFiles[this.activeIndex];
+        const focus = await this.fetchSmartCrop(file.localPath);
+        const c = this.computeCropFromFocus(focus.focus_x, focus.focus_y, this.bgImg.width, this.bgImg.height, focus.bbox);
+        this.panX = c.x; this.panY = c.y; this.zoomLevel = c.zoom;
+      } else {
+        this.panX = 0.5; this.panY = 0; this.zoomLevel = 1.0;
+      }
+      document.getElementById('vc-zoom-slider').value = Math.round(this.zoomLevel * 100);
+      document.getElementById('vc-zoom-val').textContent = Math.round(this.zoomLevel * 100) + '%';
       this.draw();
     });
 

@@ -139,6 +139,7 @@ def _build_multi_image_filter(
     width: int,
     height: int,
     fps: int,
+    effects: list[str] | None = None,
 ) -> str:
     """Build filter_complex string for N images with xfade transitions.
 
@@ -151,7 +152,10 @@ def _build_multi_image_filter(
 
     # Step 1: zoompan for each image
     for i in range(num_images):
-        effect = EFFECT_CYCLE[i % len(EFFECT_CYCLE)]
+        if effects and i < len(effects) and effects[i] != "auto":
+            effect = effects[i]
+        else:
+            effect = EFFECT_CYCLE[i % len(EFFECT_CYCLE)]
         zp = _build_zoompan_filter(
             effect, total_frames, width, height, fps,
             input_idx=i, output_label=f"v{i}",
@@ -194,6 +198,8 @@ def render_video(
     per_image_duration: float = 7.0,
     crossfade_duration: float = 0.5,
     crops: list[dict] | None = None,
+    effects: list[str] | None = None,
+    watermark_path: str | None = None,
 ) -> str:
     """Render final video with multi-image Ken Burns effects, crossfade transitions,
     title overlay, and audio.
@@ -233,15 +239,35 @@ def render_video(
         processed_paths, per_image_duration, crossfade_duration, duration,
     )
 
-    # Calculate input indices for overlay and audio
+    # Calculate input indices for overlay, watermark, and audio
     overlay_idx = len(final_images)
-    audio_idx = len(final_images) + 1
+    next_idx = overlay_idx + 1
+    if watermark_path:
+        watermark_idx = next_idx
+        next_idx += 1
+    audio_idx = next_idx
 
     # Build filter graph
     filter_complex = _build_multi_image_filter(
         len(final_images), overlay_idx, per_image_duration, crossfade_duration,
-        width, height, fps,
+        width, height, fps, effects=effects,
     )
+
+    # Add watermark with fade in (0-1s) and fade out (6-7s)
+    if watermark_path:
+        fade_in = 1.0
+        fade_out_start = 6.0
+        fade_out = 1.0
+        filter_complex += (
+            f";\n[{watermark_idx}:v]fade=t=in:st=0:d={fade_in}:alpha=1,"
+            f"fade=t=out:st={fade_out_start}:d={fade_out}:alpha=1[wm];"
+            f"[out][wm]overlay=0:0:enable='between(t,0,7)':format=auto[out2]"
+        )
+        # Rename final output
+        filter_complex = filter_complex.replace("[out2]", "[out2]")
+        final_out_label = "[out2]"
+    else:
+        final_out_label = "[out]"
 
     # Build FFmpeg command
     cmd = ["ffmpeg", "-y"]
@@ -257,12 +283,14 @@ def render_video(
 
     # Add overlay and audio inputs
     cmd.extend(["-i", overlay_path])
+    if watermark_path:
+        cmd.extend(["-loop", "1", "-t", "7", "-framerate", str(fps), "-i", watermark_path])
     cmd.extend(["-i", audio_path])
 
     # Filter complex and output mapping
     cmd.extend(["-filter_complex", filter_complex])
     cmd.extend([
-        "-map", "[out]",
+        "-map", final_out_label,
         "-map", f"{audio_idx}:a",
         "-c:v", "libx264",
         "-preset", "medium",

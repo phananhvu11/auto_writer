@@ -19,6 +19,7 @@ dependencies = [
     "python-multipart>=0.0.22",
     "mutagen>=1.47.0",
     "requests>=2.33.1",
+    "smartcrop>=0.5.0",
 ]
 
 [project.optional-dependencies]

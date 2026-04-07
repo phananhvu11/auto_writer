@@ -14,7 +14,7 @@ from src.image_downloader import download_images
 from src.orchestrator import export_json
 from src.scraper import scrape_article
 from src.summarizer import SummarizeError, summarize_article
-from src.video.overlay import create_template_overlay, create_title_overlay
+from src.video.overlay import create_template_overlay, create_title_overlay, create_watermark_overlay
 from src.video.tts import generate_tts
 from src.video.video import render_video
 
@@ -25,6 +25,14 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Auto Writer")
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.middleware("http")
+async def no_cache_static(request, call_next):
+    response = await call_next(request)
+    if request.url.path.endswith((".js", ".css", ".html")):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
 
 # Ensure directories exist
 for d in ["static/output", "uploads", "temp"]:
@@ -41,6 +49,7 @@ class SummarizeRequest(BaseModel):
     text: str
     image_urls: list[str] = []
     mode: str = "cloud"
+    system_prompt: str = ""
 
 
 class ExportRequest(BaseModel):
@@ -64,11 +73,18 @@ class VideoRequest(BaseModel):
     watermark_source: str = ""
     watermark_credit: str = ""
     image_crops: list[dict] = []
+    image_effects: list[str] = []
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return Path("static/index.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/config")
+async def api_get_config():
+    config = load_config()
+    return {"system_prompt": config.get("system_prompt", "")}
 
 
 @app.get("/images/{path:path}")
@@ -77,6 +93,98 @@ async def serve_image(path: str):
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Image not found")
     return FileResponse(file_path)
+
+
+class SmartCropRequest(BaseModel):
+    image_path: str
+    viewport_ratio: float = 0.45  # visible area ratio (above overlay)
+
+
+@app.post("/api/smart-crop")
+async def api_smart_crop(req: SmartCropRequest):
+    """Detect focal point using OpenCV face/body detection, fallback to smartcrop."""
+    import cv2
+
+    file_path = Path(req.image_path)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Image not found")
+
+    try:
+        img = cv2.imread(str(file_path))
+        if img is None:
+            return {"focus_x": 0.5, "focus_y": 0.35}
+        h, w = img.shape[:2]
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+        # Priority detection: face > profile > upper body
+        face_cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        profile_cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_profileface.xml")
+        body_cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_upperbody.xml")
+
+        faces = face_cascade.detectMultiScale(gray, 1.1, 3, minSize=(20, 20))
+        profiles = profile_cascade.detectMultiScale(gray, 1.1, 3, minSize=(20, 20))
+        bodies = body_cascade.detectMultiScale(gray, 1.1, 3, minSize=(40, 40))
+
+        # Pick best detection: prioritize faces, then profiles, then bodies
+        chosen = None
+        if len(faces) > 0:
+            chosen = max(faces, key=lambda d: d[2] * d[3])
+        elif len(profiles) > 0:
+            chosen = max(profiles, key=lambda d: d[2] * d[3])
+        elif len(bodies) > 0:
+            chosen = max(bodies, key=lambda d: d[2] * d[3])
+
+        bbox = None
+        if chosen is not None:
+            largest = chosen
+            fx, fy, fw, fh = largest
+
+            # Add 20% padding around bbox
+            pad = 0.2
+            px, py = int(fw * pad), int(fh * pad)
+            bx = max(0, fx - px)
+            by = max(0, fy - py)
+            bw = min(w - bx, fw + px * 2)
+            bh = min(h - by, fh + py * 2)
+
+            focus_x = (bx + bw / 2) / w
+            focus_y = (by + bh / 2) / h
+            bbox = {
+                "x": round(bx / w, 4), "y": round(by / h, 4),
+                "w": round(bw / w, 4), "h": round(bh / h, 4),
+            }
+        else:
+            # Fallback: smartcrop edge/saliency detection
+            from smartcrop import SmartCrop
+            from PIL import Image as PILImage
+
+            pil_img = PILImage.open(file_path)
+            target_w = 1080
+            target_h = int(1920 * req.viewport_ratio)
+            cropper = SmartCrop()
+            result = cropper.crop(pil_img, width=target_w, height=target_h)
+            top = result["top_crop"]
+            focus_x = (top["x"] + top["width"] / 2) / pil_img.width
+            focus_y = (top["y"] + top["height"] / 2) / pil_img.height
+            bbox = {
+                "x": round(top["x"] / pil_img.width, 4),
+                "y": round(top["y"] / pil_img.height, 4),
+                "w": round(top["width"] / pil_img.width, 4),
+                "h": round(top["height"] / pil_img.height, 4),
+            }
+
+        return {
+            "focus_x": round(focus_x, 4),
+            "focus_y": round(focus_y, 4),
+            "bbox": bbox,
+            "image_size": {"width": w, "height": h},
+        }
+    except Exception as e:
+        logger.warning(f"Smart crop failed: {e}")
+        return {"focus_x": 0.5, "focus_y": 0.35, "bbox": None}
 
 
 @app.post("/api/scrape")
@@ -107,6 +215,10 @@ async def api_summarize(req: SummarizeRequest):
         config["llm_provider"] = config.get("cloud_provider", "openai")
         config["llm_model"] = config.get("cloud_model", "gpt-4o")
     save_config(config)
+
+    # Use custom prompt if provided from UI
+    if req.system_prompt:
+        config["system_prompt"] = req.system_prompt
 
     try:
         summary = summarize_article(req.text, title=req.title, config=config)
@@ -186,8 +298,6 @@ async def api_create_video(req: VideoRequest):
                 width=width,
                 height=height,
                 title_font_size=req.font_size,
-                watermark_source=req.watermark_source,
-                watermark_credit=req.watermark_credit,
             )
         else:
             bar_color_rgb = tuple(
@@ -206,6 +316,14 @@ async def api_create_video(req: VideoRequest):
                 position=req.position,
             )
 
+        # Step 2b: Create watermark overlay (separate for fade animation)
+        watermark_path = create_watermark_overlay(
+            watermark_source=req.watermark_source,
+            watermark_credit=req.watermark_credit,
+            width=width,
+            height=height,
+        )
+
         # Step 3: Render video
         logger.info("Rendering video with FFmpeg...")
         render_video(
@@ -218,11 +336,15 @@ async def api_create_video(req: VideoRequest):
             height=height,
             per_image_duration=req.per_image_duration,
             crops=req.image_crops or None,
+            effects=req.image_effects or None,
+            watermark_path=watermark_path,
         )
 
         # Cleanup temp files
         if os.path.exists(overlay_path):
             os.remove(overlay_path)
+        if watermark_path and os.path.exists(watermark_path):
+            os.remove(watermark_path)
 
         logger.info(f"Video created: {output_path}")
 

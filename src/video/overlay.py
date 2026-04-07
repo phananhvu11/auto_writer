@@ -12,18 +12,18 @@ def _load_font(size, bold=False):
     if bold:
         font_paths = [
             _os.path.join(_FONT_DIR, "Montserrat-ExtraBold.ttf"),
-            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-            "/Library/Fonts/Arial Bold.ttf",
-            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-            "/Library/Fonts/Arial Unicode.ttf",
+            _os.path.join(_FONT_DIR, "Montserrat-Bold.ttf"),
         ]
     else:
         font_paths = [
-            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-            "/Library/Fonts/Arial Unicode.ttf",
-            "/System/Library/Fonts/Helvetica.ttc",
-            "/System/Library/Fonts/SFNS.ttf",
+            _os.path.join(_FONT_DIR, "Montserrat-Medium.ttf"),
+            _os.path.join(_FONT_DIR, "Montserrat-Regular.ttf"),
         ]
+    # System fallbacks
+    font_paths += [
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ]
     for fp in font_paths:
         try:
             return ImageFont.truetype(fp, size)
@@ -198,39 +198,64 @@ def create_template_overlay(
     for i, ln in enumerate(lines):
         draw.text((left_pad, title_y + i * line_height), ln, font=title_font, fill=text_color)
 
-    # Draw watermark at top-left (if provided)
+    # Save
+    tmp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+    template.save(tmp.name, "PNG")
+    tmp.close()
+    return tmp.name
+
+
+def create_watermark_overlay(
+    watermark_source: str = "",
+    watermark_credit: str = "",
+    width: int = 1080,
+    height: int = 1920,
+    text_color: tuple = (255, 255, 255, 255),
+) -> str | None:
+    """Generate a transparent PNG with watermark text (Nguồn/Ảnh) only.
+
+    Returns the temp file path, or None if no watermark text provided.
+    """
     wm_lines = []
     if watermark_source:
         wm_lines.append(f"Theo: {watermark_source}")
     if watermark_credit:
         wm_lines.append(f"Ảnh: {watermark_credit}")
-    if wm_lines:
-        wm_font_size = int(27 * scale_x)
-        wm_font = _load_font(wm_font_size)
-        wm_pad_x = int(10 * scale_x)
-        wm_pad_y = int(6 * scale_y)
-        wm_line_gap = int(4 * scale_y)
-        wm_top = int(120 * scale_y)
-        wm_x = left_pad
-        cur_y = wm_top
-        for wm_text in wm_lines:
-            bbox = draw.textbbox((0, 0), wm_text, font=wm_font)
-            tw = bbox[2] - bbox[0]
-            th = bbox[3] - bbox[1]
-            t_offset = bbox[1]
-            bg_h = th + wm_pad_y * 2
-            draw.rounded_rectangle(
-                [wm_x, cur_y, wm_x + tw + wm_pad_x * 2, cur_y + bg_h],
-                radius=int(4 * scale_x),
-                fill=(0, 0, 0, 160),
-            )
-            pos = (wm_x + wm_pad_x, cur_y + wm_pad_y - t_offset)
-            draw.text(pos, wm_text, font=wm_font, fill=text_color)
-            cur_y += bg_h + wm_line_gap
+    if not wm_lines:
+        return None
 
-    # Save
-    tmp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-    template.save(tmp.name, "PNG")
+    scale_x = width / 1080
+    scale_y = height / 1920
+    left_pad = int(55 * scale_x)
+
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    wm_font_size = int(27 * scale_x)
+    wm_font = _load_font(wm_font_size)
+    wm_pad_x = int(10 * scale_x)
+    wm_pad_y = int(6 * scale_y)
+    wm_line_gap = int(4 * scale_y)
+    wm_top = int(120 * scale_y)
+    wm_x = left_pad
+    cur_y = wm_top
+    for wm_text in wm_lines:
+        bbox = draw.textbbox((0, 0), wm_text, font=wm_font)
+        tw = bbox[2] - bbox[0]
+        th = bbox[3] - bbox[1]
+        t_offset = bbox[1]
+        bg_h = th + wm_pad_y * 2
+        draw.rounded_rectangle(
+            [wm_x, cur_y, wm_x + tw + wm_pad_x * 2, cur_y + bg_h],
+            radius=int(4 * scale_x),
+            fill=(0, 0, 0, 160),
+        )
+        pos = (wm_x + wm_pad_x, cur_y + wm_pad_y - t_offset)
+        draw.text(pos, wm_text, font=wm_font, fill=text_color)
+        cur_y += bg_h + wm_line_gap
+
+    tmp = tempfile.NamedTemporaryFile(suffix='_wm.png', delete=False)
+    overlay.save(tmp.name, "PNG")
     tmp.close()
     return tmp.name
 

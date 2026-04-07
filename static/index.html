@@ -273,7 +273,7 @@
 
     /* ═══ Thumbnails ═══ */
     .vc-thumb {
-      width: 70px; height: 52px; border-radius: 4px; overflow: hidden;
+      width: 70px; height: 52px; border-radius: 4px; overflow: visible;
       border: 2px solid var(--border); cursor: pointer; position: relative;
       transition: border-color var(--transition); flex-shrink: 0;
     }
@@ -281,7 +281,7 @@
     .vc-thumb:hover { border-color: var(--text-secondary); }
     .vc-thumb.dragging { opacity: 0.4; }
     .vc-thumb.drag-over { border-color: var(--success); }
-    .vc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; }
     .vc-thumb-idx {
       position: absolute; top: 2px; left: 2px; background: rgba(0,0,0,0.7);
       color: #fff; font-size: 0.6rem; padding: 1px 5px; border-radius: 3px;
@@ -295,6 +295,12 @@
       transition: opacity 0.2s;
     }
     .vc-thumb:hover .vc-thumb-rm { opacity: 1; }
+    .vc-thumb-effect {
+      position: absolute; bottom: -18px; left: 0; right: 0;
+      background: var(--bg-input); color: var(--accent); border: 1px solid var(--border);
+      font-size: 0.6rem; font-weight: 700; padding: 1px 0; border-radius: 3px;
+      cursor: pointer; text-align: center; z-index: 10;
+    }
 
     /* ═══ Video Creator Form ═══ */
     .vc-select, .vc-input {
@@ -442,6 +448,13 @@
             <div class="carousel-counter" id="carouselCounter" style="display:none"></div>
           </div>
         </div>
+      </div>
+
+      <div style="margin-top:1rem">
+        <div class="summary-label" style="cursor:pointer;user-select:none" onclick="var a=document.getElementById('promptArea');a.style.display=a.style.display==='none'?'block':'none'">
+          Prompt tóm tắt ▼
+        </div>
+        <textarea id="promptArea" class="article-text" style="min-height:120px;font-size:0.8rem;display:none"></textarea>
       </div>
 
       <div class="action-bar">
@@ -616,7 +629,7 @@
 
   <footer>auto writer &mdash; tóm tắt tin tức tự động</footer>
 
-  <script src="/static/video-creator.js"></script>
+  <script src="/static/video-creator.js?v=21"></script>
   <script>
     let currentMode = 'cloud';
     let vcInitialized = false;
@@ -774,6 +787,7 @@
             text: editedText,
             image_urls: scrapeData.image_urls || [],
             mode: currentMode,
+            system_prompt: document.getElementById('promptArea').value,
           }),
         });
 
@@ -813,7 +827,11 @@
     function updateSummaryWordCount() {
       const text = document.getElementById('summaryText').value.trim();
       const count = text ? text.split(/\s+/).length : 0;
-      document.getElementById('summaryWordCount').textContent = count + ' từ';
+      const totalSeconds = Math.round(count / 250 * 60);
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      const timeStr = mins > 0 ? mins + ' phút ' + (secs > 0 ? secs + ' giây' : '') : secs + ' giây';
+      document.getElementById('summaryWordCount').textContent = count + ' từ · ~' + timeStr.trim() + ' đọc';
     }
 
     function toggleJson() {
@@ -908,6 +926,7 @@
             watermark_source: document.getElementById('watermarkSource').value,
             watermark_credit: document.getElementById('watermarkCredit').value,
             image_crops: VC.getCrops(),
+            image_effects: VC.getEffects(),
           }),
         });
         clearInterval(ticker);
@@ -957,7 +976,8 @@
             VC.imageFiles.push({
               url: '/images/' + encodeURIComponent(data.path),
               localPath: data.path,
-              crop: {x: 0.5, y: 0.5, zoom: 1.0},
+              crop: {x: 0.5, y: 0, zoom: 1.0},
+              needsAutoFit: true,
             });
           }
         } catch (e) { console.error('Upload failed:', e); }
@@ -1067,6 +1087,11 @@
     // Init VC and load media on page load
     VC.init(); vcInitialized = true;
     loadMedia();
+
+    // Load default prompt from config
+    fetch('/api/config').then(r=>r.json()).then(c=>{
+      document.getElementById('promptArea').value = c.system_prompt || '';
+    }).catch(()=>{});
 
     document.getElementById('urlInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') scrapeArticle();

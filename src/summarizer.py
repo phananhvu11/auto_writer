@@ -79,7 +79,7 @@ def summarize_article(
             {"role": "user", "content": user_content},
         ],
         "temperature": 0.3,
-        "max_tokens": 1000,
+        "max_tokens": 2000,
     }
 
     # Custom base URL (DashScope, Azure, etc.)
