@@ -1090,9 +1090,13 @@
           status.textContent = '✗ ' + data.error;
           status.style.color = 'var(--error)';
         } else {
-          audio.src = data.audio_url + '?t=' + Date.now();
+          const blob = await fetch(data.audio_data).then(r => r.blob());
+          if (audio._blobUrl) URL.revokeObjectURL(audio._blobUrl);
+          audio._blobUrl = URL.createObjectURL(blob);
+          audio.src = audio._blobUrl;
           audio.style.display = 'inline-block';
-          audio.play();
+          audio.oncanplay = () => audio.play();
+          audio.load();
           status.textContent = '✓ ' + data.duration + 's';
           status.style.color = 'var(--success)';
         }
@@ -1124,9 +1128,13 @@
           status.textContent = '✗ ' + data.error;
           status.style.color = 'var(--error)';
         } else {
-          audio.src = data.audio_url + '?t=' + Date.now();
+          const blob = await fetch(data.audio_data).then(r => r.blob());
+          if (audio._blobUrl) URL.revokeObjectURL(audio._blobUrl);
+          audio._blobUrl = URL.createObjectURL(blob);
+          audio.src = audio._blobUrl;
           audio.style.display = 'inline-block';
-          audio.play();
+          audio.oncanplay = () => audio.play();
+          audio.load();
           status.textContent = '✓ ' + data.duration + 's';
           status.style.color = 'var(--success)';
         }

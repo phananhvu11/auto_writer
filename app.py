@@ -415,14 +415,17 @@ class TTSTestRequest(BaseModel):
 
 @app.post("/api/test-tts")
 async def api_test_tts(req: TTSTestRequest):
-    """Test TTS generation and return audio URL."""
+    """Test TTS generation and return audio as base64 (bypasses CDN cache)."""
     if not req.text.strip():
         return {"error": "Text is empty"}
     try:
+        import base64
         audio_path = str(Path("temp") / "tts_test.mp3")
         duration = generate_tts(req.text, audio_path)
+        with open(audio_path, "rb") as f:
+            audio_b64 = base64.b64encode(f.read()).decode()
         return {
-            "audio_url": "/temp/tts_test.mp3",
+            "audio_data": f"data:audio/mpeg;base64,{audio_b64}",
             "duration": round(duration, 1),
         }
     except Exception as e:
@@ -435,7 +438,16 @@ async def serve_temp(filename: str):
     file_path = Path("temp") / filename
     if not file_path.exists():
         raise HTTPException(status_code=404)
-    return FileResponse(file_path, media_type="audio/mpeg")
+    return FileResponse(
+        file_path,
+        media_type="audio/mpeg",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "CDN-Cache-Control": "no-store",
+            "Cloudflare-CDN-Cache-Control": "no-store",
+            "Pragma": "no-cache",
+        },
+    )
 
 
 @app.delete("/api/videos/{filename}")
