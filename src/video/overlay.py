@@ -1,6 +1,7 @@
 import os as _os
 import tempfile
 import textwrap
+import unicodedata
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -43,6 +44,7 @@ def create_title_overlay(
     position: str = "bottom",
 ) -> str:
     """Generate transparent PNG with styled title bar (auto-generated mode)."""
+    title = unicodedata.normalize('NFC', title)
     font = _load_font(font_size)
 
     temp_img = Image.new("RGBA", (1, 1))
@@ -133,6 +135,7 @@ def create_template_overlay(
     places date + title just below that. Adds right safe margin to avoid
     TikTok/YouTube action buttons.
     """
+    title = unicodedata.normalize('NFC', title)
     # Load and resize template to match output dimensions
     template = Image.open(template_path).convert("RGBA")
     if template.size != (width, height):
