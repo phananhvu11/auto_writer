@@ -69,15 +69,17 @@ def summarize_article(
     model_string = _build_model_string(config)
     system_prompt = config.get("system_prompt", "")
 
+    # Prompt header (instructions) + article content always appended
     user_content = f"Tiêu đề: {title}\n\nNội dung:\n{text}" if title else text
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_content},
+    ]
 
     # Build kwargs for litellm
     kwargs = {
         "model": model_string,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_content},
-        ],
+        "messages": messages,
         "temperature": 0.3,
         "max_tokens": 2000,
     }
@@ -86,6 +88,10 @@ def summarize_article(
     api_base_url = config.get("api_base_url", "")
     if api_base_url:
         kwargs["api_base"] = api_base_url
+        # Disable thinking mode for Qwen3.5 models on DashScope
+        # (thinking mode returns content=null, breaking summarization)
+        if "dashscope" in api_base_url:
+            kwargs["extra_body"] = {"enable_thinking": False}
 
     # Set num_ctx for Ollama to avoid silent context truncation
     provider = config.get("llm_provider", "openai")
@@ -95,7 +101,12 @@ def summarize_article(
 
     try:
         response = litellm.completion(**kwargs)
-        summary = response.choices[0].message.content.strip()
+        content = response.choices[0].message.content
+        if content is None:
+            content = ""
+        # Strip <think>...</think> blocks (Qwen thinking mode residue)
+        import re
+        summary = re.sub(r"<think>[\s\S]*?</think>", "", content).strip()
     except Exception as e:
         raise SummarizeError(f"LLM call failed ({model_string}): {e}") from e
 

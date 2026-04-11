@@ -43,7 +43,7 @@ def _call_vbee_api(text: str, output_path: str) -> float:
         "callback_url": "https://localhost/callback",
         "audio_type": "mp3",
         "bitrate": 128,
-        "speed_rate": 1.2,
+        "speed_rate": 1.0,
     }
 
     # POST to create TTS request

@@ -270,9 +270,16 @@ const VC = {
     const fmt = document.getElementById('videoFormat').value;
     const W = fmt === 'youtube' ? 640 : 360;
     const H = fmt === 'youtube' ? 360 : 640;
-    this.canvas.width = W;
-    this.canvas.height = H;
+    // Render at actual display size × devicePixelRatio for sharp images
+    const dpr = window.devicePixelRatio || 1;
+    const displayW = this.canvas.clientWidth || W;
+    const scaleFactor = displayW / W;
+    const displayH = H * scaleFactor;
+    this.canvas.width = Math.round(displayW * dpr);
+    this.canvas.height = Math.round(displayH * dpr);
+    this.canvas.style.height = displayH + 'px';
     const ctx = this.ctx;
+    ctx.setTransform(scaleFactor * dpr, 0, 0, scaleFactor * dpr, 0, 0);
 
     // Background
     ctx.fillStyle = '#000';
@@ -286,14 +293,17 @@ const VC = {
       const sy = Math.max(0, Math.min(maxSy, this.panY * maxSy));
       ctx.drawImage(this.bgImg, sx, sy, sw, sh, 0, 0, W, H);
     } else {
-      // Background: draw image covering full frame (no black behind overlay)
+      // Background: draw blurred image covering full frame
       const bgW = this.bgImg.width * baseScale;
       const bgH = this.bgImg.height * baseScale;
+      ctx.save();
+      ctx.filter = 'blur(12px)';
       ctx.drawImage(this.bgImg, 0, 0, this.bgImg.width, this.bgImg.height,
         (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+      ctx.restore();
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(0, 0, W, H);
-      // Draw positioned image on top
+      // Draw positioned image on top (sharp)
       const fitScale = baseScale * this.zoomLevel;
       const dw = this.bgImg.width * fitScale, dh = this.bgImg.height * fitScale;
       const dx = this.panX * (W - dw), dy = this.panY * (H - dh);
@@ -395,15 +405,19 @@ const VC = {
   },
 
   wrapText(ctx, text, maxW) {
-    const words = text.split(' ');
-    const lines = []; let line = '';
-    for (const w of words) {
-      const test = line ? line + ' ' + w : w;
-      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; }
-      else { line = test; }
+    const result = [];
+    // Split by explicit line breaks first
+    for (const paragraph of text.split('\n')) {
+      const words = paragraph.split(' ');
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxW && line) { result.push(line); line = w; }
+        else { line = test; }
+      }
+      if (line) result.push(line);
     }
-    if (line) lines.push(line);
-    return lines;
+    return result;
   },
 
   getImagePaths() {

@@ -48,7 +48,11 @@ def create_title_overlay(
     temp_img = Image.new("RGBA", (1, 1))
     temp_draw = ImageDraw.Draw(temp_img)
     chars_per_line = int((width - padding * 2) / (font_size * 0.55))
-    wrapped = textwrap.fill(title, width=chars_per_line)
+    # Respect explicit \n line breaks from user, then wrap each line
+    wrapped = "\n".join(
+        textwrap.fill(line, width=chars_per_line)
+        for line in title.split("\n")
+    )
     bbox = temp_draw.multiline_textbbox((0, 0), wrapped, font=font)
     text_height = bbox[3] - bbox[1]
     text_width = bbox[2] - bbox[0]
@@ -147,19 +151,21 @@ def create_template_overlay(
     title_font = _load_font(t_font_size, bold=True)
     title_upper = title.upper()
     max_text_width = width - left_pad - right_margin
-    words = title_upper.split(' ')
+    # Respect explicit \n line breaks, then auto-wrap each line
     lines = []
-    line = ''
-    for w in words:
-        test = f"{line} {w}".strip() if line else w
-        bbox = draw.textbbox((0, 0), test, font=title_font)
-        if bbox[2] - bbox[0] > max_text_width and line:
+    for paragraph in title_upper.split('\n'):
+        words = paragraph.split(' ')
+        line = ''
+        for w in words:
+            test = f"{line} {w}".strip() if line else w
+            bbox = draw.textbbox((0, 0), test, font=title_font)
+            if bbox[2] - bbox[0] > max_text_width and line:
+                lines.append(line)
+                line = w
+            else:
+                line = test
+        if line:
             lines.append(line)
-            line = w
-        else:
-            line = test
-    if line:
-        lines.append(line)
 
     line_height = int(t_font_size * 1.25)
 

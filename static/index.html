@@ -319,7 +319,7 @@
     }
     .media-item:last-child { border-bottom: none; }
     .media-thumb { width: 60px; height: 40px; border-radius: 4px; overflow: hidden; flex-shrink: 0; background: #000; }
-    .media-thumb video { width: 100%; height: 100%; object-fit: cover; }
+    .media-thumb video, .media-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .media-info { flex: 1; min-width: 0; }
     .media-name { display: block; font-size: 0.8rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .media-actions { display: flex; gap: 0.3rem; }
@@ -399,7 +399,7 @@
 
   <header>
     <div class="header-inner">
-      <div class="logo"><div class="logo-mark">A</div> Auto Writer</div>
+      <div class="logo"><div class="logo-mark">A</div> Auto Writer <span id="appVersion" style="font-size:0.55rem;font-weight:400;color:var(--text-muted);margin-left:0.3rem;letter-spacing:0.02em"></span></div>
       <div class="mode-toggle">
         <button class="mode-btn active" data-mode="cloud" onclick="setMode('cloud')">Cloud AI</button>
         <button class="mode-btn" data-mode="local" onclick="setMode('local')">Local AI</button>
@@ -483,7 +483,7 @@
 
           <!-- Title -->
           <div class="summary-label">Tiêu đề</div>
-          <input type="text" class="url-input" id="resultTitle" style="width:100%;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:0.8rem;font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;">
+          <textarea class="url-input" id="resultTitle" rows="2" style="width:100%;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:0.8rem;font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;resize:vertical;line-height:1.4"></textarea>
 
           <!-- Font Size -->
           <div class="summary-label">Cỡ chữ tiêu đề: <span id="fontSizeVal">55</span>px</div>
@@ -497,6 +497,17 @@
             <button class="action-btn secondary" onclick="testTTS()" id="btnTestTts" style="font-size:0.75rem;padding:0.4rem 1rem">🔊 Nghe thử</button>
             <span id="ttsStatus" style="font-size:0.78rem;color:var(--text-muted)"></span>
             <audio id="ttsAudio" controls style="display:none;height:28px"></audio>
+          </div>
+
+          <!-- Quick TTS Test -->
+          <div style="margin-top:0.6rem;padding:0.6rem;border:1px dashed var(--border);border-radius:var(--radius);background:var(--bg-card)">
+            <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">
+              <span style="font-size:0.75rem;color:var(--text-muted)">Test phát âm</span>
+              <button class="action-btn secondary" onclick="testTTSQuick()" id="btnTestTtsQuick" style="font-size:0.7rem;padding:0.25rem 0.7rem">🔊 Test</button>
+              <span id="ttsQuickStatus" style="font-size:0.75rem;color:var(--text-muted)"></span>
+              <audio id="ttsQuickAudio" controls style="display:none;height:24px"></audio>
+            </div>
+            <textarea id="ttsQuickText" placeholder="Paste cụm từ cần test phát âm, VD: NATO, WHO, 30/4..." style="width:100%;min-height:50px;resize:vertical;background:var(--bg-main);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;padding:0.4rem;font-size:0.8rem;font-family:inherit"></textarea>
           </div>
 
           <!-- Nguồn + Ảnh watermark -->
@@ -607,18 +618,18 @@
       </div>
 
       <!-- Video player + Media Library side by side -->
-      <div style="display:grid;grid-template-columns:300px 1fr;gap:1.5rem;margin-top:1.5rem">
-        <!-- Video player (vertical, left) -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem">
+        <!-- Media Library (left) -->
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:1rem;background:var(--bg-card)" id="mediaContainer">
+          <div class="summary-label" style="margin-bottom:0.6rem">Media Library</div>
+          <input type="text" id="mediaSearch" placeholder="Search" class="vc-input" style="margin-bottom:0.6rem" oninput="filterMedia(this.value)">
+          <div id="mediaLibrary" style="max-height:500px;overflow-y:auto"><span style="color:var(--text-muted);font-size:0.8rem">Loading...</span></div>
+        </div>
+
+        <!-- Video player (right) -->
         <div id="videoPlayer" style="display:none">
           <div class="summary-label" style="margin-bottom:0.4rem">Video đã tạo</div>
           <video id="videoEl" controls style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#000"></video>
-        </div>
-
-        <!-- Media Library (right, or full width if no video) -->
-        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:1rem;background:var(--bg-card);grid-column: span 2" id="mediaContainer">
-          <div class="summary-label" style="margin-bottom:0.6rem">Media Library</div>
-          <input type="text" id="mediaSearch" placeholder="Search" class="vc-input" style="margin-bottom:0.6rem" oninput="filterMedia(this.value)">
-          <div id="mediaLibrary" style="max-height:400px;overflow-y:auto"><span style="color:var(--text-muted);font-size:0.8rem">Loading...</span></div>
         </div>
       </div>
 
@@ -908,8 +919,11 @@
       }, 3000);
 
       try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000); // 5 min
         const resp = await fetch('/api/create-video', {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             title,
@@ -930,6 +944,17 @@
           }),
         });
         clearInterval(ticker);
+        clearTimeout(timeoutId);
+        const contentType = resp.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          // Tunnel/proxy timeout — video likely created in background
+          setVideoProgress('⚠ Timeout nhưng video có thể đã tạo xong — kiểm tra Media Library', 90);
+          msg.className = 'export-msg success';
+          msg.textContent = '⚠ Timeout — reload để xem video';
+          loadMedia();
+          btn.disabled = false; btn.textContent = 'TẠO VIDEO';
+          return;
+        }
         const data = await resp.json();
         if (resp.ok && data.success) {
           setVideoProgress('✓ Video tạo xong!', 100);
@@ -939,10 +964,10 @@
           if (data.video_url) {
             const player = document.getElementById('videoPlayer');
             const videoEl = document.getElementById('videoEl');
-            videoEl.src = data.video_url;
+            videoEl.src = data.video_url + '?t=' + Date.now();
             player.style.display = 'block';
             // Adjust media library to sit beside video
-            document.getElementById('mediaContainer').style.gridColumn = 'span 1';
+            // Video player is beside media library
             videoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
           setTimeout(hideVideoProgress, 3000);
@@ -988,6 +1013,38 @@
       VC.renderThumbnails();
       document.getElementById('vcImageUpload').value = '';
     }
+
+    // Paste image from clipboard
+    document.addEventListener('paste', async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageItems = items.filter(i => i.type.startsWith('image/'));
+      if (!imageItems.length) return;
+      e.preventDefault();
+      for (const item of imageItems) {
+        const blob = item.getAsFile();
+        if (!blob) continue;
+        const ext = blob.type.split('/')[1] || 'png';
+        const file = new File([blob], `paste_${Date.now()}.${ext}`, {type: blob.type});
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const resp = await fetch('/api/upload-image', {method: 'POST', body: fd});
+          const data = await resp.json();
+          if (resp.ok && data.path) {
+            VC.imageFiles.push({
+              url: '/images/' + encodeURIComponent(data.path),
+              localPath: data.path,
+              crop: {x: 0.5, y: 0, zoom: 1.0},
+              needsAutoFit: true,
+            });
+          }
+        } catch (e) { console.error('Paste upload failed:', e); }
+      }
+      if (VC.imageFiles.length > 0) {
+        VC.loadImageIntoPreview(VC.imageFiles.length - 1);
+      }
+      VC.renderThumbnails();
+    });
 
     // Overlay mode toggle
     function toggleOverlayMode() {
@@ -1047,6 +1104,40 @@
       }
     }
 
+    // Quick TTS Test
+    async function testTTSQuick() {
+      const text = document.getElementById('ttsQuickText').value.trim();
+      if (!text) return;
+      const btn = document.getElementById('btnTestTtsQuick');
+      const status = document.getElementById('ttsQuickStatus');
+      const audio = document.getElementById('ttsQuickAudio');
+      btn.disabled = true; btn.textContent = '⏳ ...';
+      status.textContent = ''; audio.style.display = 'none';
+      try {
+        const resp = await fetch('/api/test-tts', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({text}),
+        });
+        const data = await resp.json();
+        if (data.error) {
+          status.textContent = '✗ ' + data.error;
+          status.style.color = 'var(--error)';
+        } else {
+          audio.src = data.audio_url + '?t=' + Date.now();
+          audio.style.display = 'inline-block';
+          audio.play();
+          status.textContent = '✓ ' + data.duration + 's';
+          status.style.color = 'var(--success)';
+        }
+      } catch (err) {
+        status.textContent = '✗ ' + err.message;
+        status.style.color = 'var(--error)';
+      } finally {
+        btn.disabled = false; btn.textContent = '🔊 Test';
+      }
+    }
+
     // Media Library
     let mediaFiles = [];
     function loadMedia() {
@@ -1065,11 +1156,11 @@
       }
       lib.innerHTML = files.map(f =>
         '<div class="media-item">' +
-          '<div class="media-thumb"><video src="' + f.url + '" muted preload="metadata"></video></div>' +
+          '<div class="media-thumb"><img src="/api/thumb/' + encodeURIComponent(f.name) + '" loading="lazy"></div>' +
           '<div class="media-info"><span class="media-name">' + f.name.replace('.mp4','') + '</span>' +
           '<span style="font-size:0.7rem;color:var(--text-muted)">' + f.size_mb + ' MB</span></div>' +
           '<div class="media-actions">' +
-            '<a href="' + f.url + '" target="_blank">▶</a>' +
+            '<button onclick="playMedia(\'' + f.url + '\')">▶</button>' +
             '<a href="' + f.url + '" download>↓</a>' +
             '<button onclick="deleteMedia(\'' + f.name + '\')">✕</button>' +
           '</div>' +
@@ -1080,6 +1171,14 @@
       q = q.toLowerCase();
       renderMedia(mediaFiles.filter(f => f.name.toLowerCase().includes(q)));
     }
+    function playMedia(url) {
+      const player = document.getElementById('videoPlayer');
+      const videoEl = document.getElementById('videoEl');
+      videoEl.src = url + '?t=' + Date.now();
+      player.style.display = 'block';
+      videoEl.load();
+      videoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     async function deleteMedia(name) {
       await fetch('/api/videos/' + name, {method: 'DELETE'});
       loadMedia();
@@ -1087,6 +1186,11 @@
     // Init VC and load media on page load
     VC.init(); vcInitialized = true;
     loadMedia();
+
+    // Load version
+    fetch('/api/version').then(r=>r.json()).then(d=>{
+      document.getElementById('appVersion').textContent = 'v' + d.version;
+    }).catch(()=>{});
 
     // Load default prompt from config
     fetch('/api/config').then(r=>r.json()).then(c=>{

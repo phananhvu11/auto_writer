@@ -2,7 +2,7 @@ import math
 import os
 import subprocess
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 EFFECT_CYCLE = ["zoom-in", "zoom-out", "pan-left", "pan-right"]
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
@@ -10,12 +10,14 @@ OUTRO_PATH = os.path.join(_PROJECT_ROOT, "static", "outro.mp4")
 OUTRO_CROSSFADE = 1.0  # seconds
 
 
-def _crop_image(image_path: str, width: int, height: int,
-                crop_x: float, crop_y: float, crop_zoom: float) -> str:
+def _crop_image(
+    image_path: str, width: int, height: int, crop_x: float, crop_y: float, crop_zoom: float
+) -> tuple[str, bool]:
     """Pre-crop image based on user's pan/zoom selection from preview.
 
-    Returns path to cropped temp image. If zoom=1 and pan=center, returns
-    a center-cropped image (same as default cover behavior).
+    Returns (path_to_cropped_image, is_precomposed).
+    is_precomposed=True when zoom<1 (image has blurred background baked in).
+    These images should NOT be upscaled by zoompan's scale=8000 filter.
     """
     img = Image.open(image_path)
     iw, ih = img.size
@@ -33,70 +35,133 @@ def _crop_image(image_path: str, width: int, height: int,
         sy = max(0, min(max_sy, crop_y * max_sy))
         cropped = img.crop((int(sx), int(sy), int(sx + sw), int(sy + sh)))
         cropped = cropped.resize((width, height), Image.LANCZOS)
+        is_precomposed = False
     else:
-        # Zoom out: fit image smaller on black background
+        # Zoom out: compose blurred background + foreground
         fit_scale = base_scale * crop_zoom
         dw = int(iw * fit_scale)
         dh = int(ih * fit_scale)
         dx = int(crop_x * (width - dw))
         dy = int(crop_y * (height - dh))
-        cropped = Image.new('RGB', (width, height), (0, 0, 0))
+        bg_w = int(iw * base_scale)
+        bg_h = int(ih * base_scale)
+        bg_x = (width - bg_w) // 2
+        bg_y = (height - bg_h) // 2
+        bg_resized = img.resize((bg_w, bg_h), Image.LANCZOS)
+        # Apply Gaussian blur to background
+        bg_resized = bg_resized.filter(ImageFilter.GaussianBlur(radius=30))
+        cropped = Image.new("RGB", (width, height), (0, 0, 0))
+        if bg_resized.mode == "RGBA":
+            cropped.paste(bg_resized, (bg_x, bg_y), mask=bg_resized.split()[3])
+        else:
+            cropped.paste(bg_resized, (bg_x, bg_y))
+        dark = Image.new("RGBA", (width, height), (0, 0, 0, 102))
+        cropped = cropped.convert("RGBA")
+        cropped = Image.alpha_composite(cropped, dark)
+        cropped = cropped.convert("RGB")
         resized = img.resize((dw, dh), Image.LANCZOS)
-        if resized.mode == 'RGBA':
+        if resized.mode == "RGBA":
             cropped.paste(resized, (dx, dy), mask=resized.split()[3])
         else:
             cropped.paste(resized, (dx, dy))
+        is_precomposed = True
 
     # Convert RGBA to RGB before saving as JPEG
-    if cropped.mode == 'RGBA':
-        bg = Image.new('RGB', cropped.size, (0, 0, 0))
+    if cropped.mode == "RGBA":
+        bg = Image.new("RGB", cropped.size, (0, 0, 0))
         bg.paste(cropped, mask=cropped.split()[3])
         cropped = bg
 
     # Save to temp file
-    out_path = image_path + '_cropped.jpg'
-    cropped.save(out_path, 'JPEG', quality=95)
-    return out_path
+    out_path = image_path + "_cropped.jpg"
+    cropped.save(out_path, "JPEG", quality=95)
+    return out_path, is_precomposed
 
 
 def _build_zoompan_filter(
-    effect: str, total_frames: int, width: int, height: int, fps: int,
-    input_idx: int = 0, output_label: str = "zoomed",
+    effect: str,
+    total_frames: int,
+    width: int,
+    height: int,
+    fps: int,
+    input_idx: int = 0,
+    output_label: str = "zoomed",
+    precomposed: bool = False,
 ) -> str:
     """Build zoompan filter expression for the given effect preset.
 
     Supported effects: zoom-in, zoom-out, pan-left, pan-right.
     Falls back to zoom-in for unknown effect names.
 
+    When precomposed=True (image already has blurred background baked in at
+    target resolution), skip scale=8000 upscale so zoompan sees the full
+    composition at z=1.0 instead of zooming into a corner.
+
     Returns ONLY the zoompan portion with configurable input stream index
     and output label. Does NOT include overlay.
     """
-    zoom_increment = 0.3 / total_frames
+    zoom_increment = 0.2 / total_frames
 
     presets = {
         "zoom-in": {
-            "z": f"min(zoom+{zoom_increment:.6f},1.5)",
+            "z": f"min(zoom+{zoom_increment:.6f},1.2)",
             "x": "iw/2-(iw/zoom/2)",
             "y": "ih/2-(ih/zoom/2)",
         },
         "zoom-out": {
-            "z": f"if(eq(on,1),1.3,max(1.001,zoom-{zoom_increment:.6f}))",
+            "z": f"if(eq(on,1),1.2,max(1.001,zoom-{zoom_increment:.6f}))",
             "x": "iw/2-(iw/zoom/2)",
             "y": "ih/2-(ih/zoom/2)",
         },
         "pan-left": {
-            "z": "1.3",
+            "z": "1.0",
             "x": f"(iw-iw/zoom)*on/{total_frames}",
             "y": "ih/2-(ih/zoom/2)",
         },
         "pan-right": {
-            "z": "1.3",
+            "z": "1.0",
             "x": f"(iw-iw/zoom)*(1-on/{total_frames})",
             "y": "ih/2-(ih/zoom/2)",
         },
     }
 
+    # Pan effects: use scale+crop with animated position instead of zoompan.
+    # zoompan at z=1.0 has zero pan room (viewport = source size).
+    # scale+crop pans naturally using the extra pixels from upscaling.
+    if effect in ("pan-left", "pan-right"):
+        # crop uses 'n' (frame number), not 'on' (zoompan-only variable)
+        direction = "n" if effect == "pan-left" else f"({total_frames}-n)"
+        if precomposed:
+            # Image at target res — slight upscale to create pan headroom
+            return (
+                f"[{input_idx}:v]scale={width + 200}:-1,"
+                f"crop={width}:{height}:"
+                f"x='200*{direction}/{total_frames}':"
+                f"y='(ih-{height})/2',"
+                f"fps={fps}"
+                f"[{output_label}]"
+            )
+        return (
+            f"[{input_idx}:v]scale=8000:-1,"
+            f"crop={width}:{height}:"
+            f"x='(iw-{width})*{direction}/{total_frames}':"
+            f"y='(ih-{height})/2',"
+            f"fps={fps}"
+            f"[{output_label}]"
+        )
+
     p = presets.get(effect, presets["zoom-in"])
+
+    if precomposed:
+        # Image is already at target resolution with blurred bg baked in.
+        # Skip scale=8000 so zoompan at z=1 shows the full composition.
+        return (
+            f"[{input_idx}:v]"
+            f"zoompan=z='{p['z']}':x='{p['x']}':y='{p['y']}':"
+            f"d={total_frames}:s={width}x{height}:fps={fps}"
+            f"[{output_label}]"
+        )
+
     return (
         f"[{input_idx}:v]scale=8000:-1,"
         f"zoompan=z='{p['z']}':x='{p['x']}':y='{p['y']}':"
@@ -140,6 +205,7 @@ def _build_multi_image_filter(
     height: int,
     fps: int,
     effects: list[str] | None = None,
+    precomposed: list[bool] | None = None,
 ) -> str:
     """Build filter_complex string for N images with xfade transitions.
 
@@ -156,9 +222,16 @@ def _build_multi_image_filter(
             effect = effects[i]
         else:
             effect = EFFECT_CYCLE[i % len(EFFECT_CYCLE)]
+        is_precomposed = precomposed[i] if precomposed and i < len(precomposed) else False
         zp = _build_zoompan_filter(
-            effect, total_frames, width, height, fps,
-            input_idx=i, output_label=f"v{i}",
+            effect,
+            total_frames,
+            width,
+            height,
+            fps,
+            input_idx=i,
+            output_label=f"v{i}",
+            precomposed=is_precomposed,
         )
         parts.append(zp)
 
@@ -170,7 +243,7 @@ def _build_multi_image_filter(
         for i in range(1, num_images):
             offset = i * (per_image_duration - crossfade_duration)
             if i < num_images - 1:
-                label = f"x{i-1}"
+                label = f"x{i - 1}"
             else:
                 label = "xfinal"
             parts.append(
@@ -218,6 +291,7 @@ def render_video(
     # Pre-crop images based on per-image crop settings
     cropped_temps = []
     processed_paths = []
+    precomposed_flags = []
     for i, img_path in enumerate(image_paths):
         if i < len(crops):
             crop_data = crops[i]
@@ -228,16 +302,24 @@ def render_video(
             cx, cy, cz = 0.5, 0.5, 1.0
 
         if abs(cz - 1.0) > 0.01 or abs(cx - 0.5) > 0.01 or abs(cy - 0.5) > 0.01:
-            cropped_path = _crop_image(img_path, width, height, cx, cy, cz)
+            cropped_path, is_precomposed = _crop_image(img_path, width, height, cx, cy, cz)
             cropped_temps.append(cropped_path)
             processed_paths.append(cropped_path)
+            precomposed_flags.append(is_precomposed)
         else:
             processed_paths.append(img_path)
+            precomposed_flags.append(False)
 
     # Compute image sequence (loop if audio is longer than total image duration)
     final_images = compute_image_sequence(
-        processed_paths, per_image_duration, crossfade_duration, duration,
+        processed_paths,
+        per_image_duration,
+        crossfade_duration,
+        duration,
     )
+    # Loop precomposed flags to match expanded image sequence
+    n_orig = len(processed_paths)
+    final_precomposed = [precomposed_flags[i % n_orig] for i in range(len(final_images))]
 
     # Calculate input indices for overlay, watermark, and audio
     overlay_idx = len(final_images)
@@ -249,8 +331,15 @@ def render_video(
 
     # Build filter graph
     filter_complex = _build_multi_image_filter(
-        len(final_images), overlay_idx, per_image_duration, crossfade_duration,
-        width, height, fps, effects=effects,
+        len(final_images),
+        overlay_idx,
+        per_image_duration,
+        crossfade_duration,
+        width,
+        height,
+        fps,
+        effects=effects,
+        precomposed=final_precomposed,
     )
 
     # Add watermark with fade in (0-1s) and fade out (6-7s)
@@ -274,12 +363,18 @@ def render_video(
 
     # Add image inputs (each looped for per_image_duration)
     for img_path in final_images:
-        cmd.extend([
-            "-loop", "1",
-            "-t", str(per_image_duration),
-            "-framerate", str(fps),
-            "-i", img_path,
-        ])
+        cmd.extend(
+            [
+                "-loop",
+                "1",
+                "-t",
+                str(per_image_duration),
+                "-framerate",
+                str(fps),
+                "-i",
+                img_path,
+            ]
+        )
 
     # Add overlay and audio inputs
     cmd.extend(["-i", overlay_path])
@@ -289,19 +384,31 @@ def render_video(
 
     # Filter complex and output mapping
     cmd.extend(["-filter_complex", filter_complex])
-    cmd.extend([
-        "-map", final_out_label,
-        "-map", f"{audio_idx}:a",
-        "-c:v", "libx264",
-        "-preset", "medium",
-        "-crf", "23",
-        "-c:a", "aac",
-        "-b:a", "128k",
-        "-pix_fmt", "yuv420p",
-        "-t", str(duration),
-        "-movflags", "+faststart",
-        output_path,
-    ])
+    cmd.extend(
+        [
+            "-map",
+            final_out_label,
+            "-map",
+            f"{audio_idx}:a",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "23",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-pix_fmt",
+            "yuv420p",
+            "-t",
+            str(duration),
+            "-movflags",
+            "+faststart",
+            output_path,
+        ]
+    )
 
     result = subprocess.run(cmd, capture_output=True, text=True)
 
@@ -322,51 +429,74 @@ def render_video(
 
 def _append_outro(video_path: str, width: int, height: int, fps: int) -> None:
     """Append outro video with crossfade transition to the end of the main video."""
-    # Get main video duration
-    probe = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", video_path],
-        capture_output=True, text=True,
-    )
-    main_duration = float(__import__('json').loads(probe.stdout)["format"]["duration"])
+    import json as _json
 
-    xfade_offset = main_duration - OUTRO_CROSSFADE
-    tmp_out = video_path + "_with_outro.mp4"
+    # Resolve symlinks for reliable file operations
+    real_path = str(os.path.realpath(video_path))
+    real_outro = str(os.path.realpath(OUTRO_PATH))
+    tmp_out = real_path + "_with_outro.mp4"
 
-    # Scale outro to match main video dimensions and crossfade
-    filter_complex = (
-        f"[0:v]fps={fps},setpts=PTS-STARTPTS[v0];"
-        f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-        f"crop={width}:{height},fps={fps},setpts=PTS-STARTPTS[v1];"
-        f"[v0][v1]xfade=transition=fade:duration={OUTRO_CROSSFADE}:offset={xfade_offset:.3f}[vout];"
-        f"[0:a][1:a]acrossfade=d={OUTRO_CROSSFADE}[aout]"
-    )
+    try:
+        # Get main video duration
+        probe = subprocess.run(
+            ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", real_path],
+            capture_output=True,
+            text=True,
+        )
+        main_duration = float(_json.loads(probe.stdout)["format"]["duration"])
 
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", video_path,
-        "-i", OUTRO_PATH,
-        "-filter_complex", filter_complex,
-        "-map", "[vout]",
-        "-map", "[aout]",
-        "-c:v", "libx264",
-        "-preset", "medium",
-        "-crf", "23",
-        "-c:a", "aac",
-        "-b:a", "128k",
-        "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart",
-        tmp_out,
-    ]
+        xfade_offset = main_duration - OUTRO_CROSSFADE
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        # If outro append fails, keep the original video without outro
+        # Scale outro to match main video dimensions and crossfade
+        filter_complex = (
+            f"[0:v]fps={fps},setpts=PTS-STARTPTS[v0];"
+            f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},fps={fps},setpts=PTS-STARTPTS[v1];"
+            f"[v0][v1]xfade=transition=fade:duration={OUTRO_CROSSFADE}:offset={xfade_offset:.3f}[vout];"
+            f"[0:a][1:a]acrossfade=d={OUTRO_CROSSFADE}[aout]"
+        )
+
+        cmd = [
+            "ffmpeg",
+            "-y",
+            "-i",
+            real_path,
+            "-i",
+            real_outro,
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            "[vout]",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "23",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            tmp_out,
+        ]
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"FFmpeg outro failed: {result.stderr[:200]}")
+
+        # Replace original with version that has outro
+        os.replace(tmp_out, real_path)
+
+    except Exception:
+        # Clean up temp file on any error, keep original video
         if os.path.exists(tmp_out):
             os.remove(tmp_out)
-        return
-
-    # Replace original with version that has outro
-    os.replace(tmp_out, video_path)
 
 
 if __name__ == "__main__":

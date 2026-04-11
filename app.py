@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Auto Writer")
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory="static", follow_symlink=True), name="static")
 
 
 @app.middleware("http")
@@ -79,6 +79,12 @@ class VideoRequest(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return Path("static/index.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/version")
+async def api_version():
+    ver = Path("VERSION").read_text().strip() if Path("VERSION").exists() else "0.0"
+    return {"version": ver}
 
 
 @app.get("/api/config")
@@ -259,6 +265,8 @@ async def api_export(req: ExportRequest):
 @app.post("/api/create-video")
 async def api_create_video(req: VideoRequest):
     """Create video directly using integrated video services."""
+    import asyncio
+
     if not req.images:
         raise HTTPException(status_code=400, detail="No images available")
 
@@ -280,7 +288,10 @@ async def api_create_video(req: VideoRequest):
     output_filename = f"{title_slug}_{date_str}.mp4"
     output_path = str(Path("static/output") / output_filename)
 
-    try:
+    logger.info(f"[DEBUG] image_crops received: {req.image_crops}")
+
+    def _create_video_sync():
+        """Run blocking TTS + overlay + FFmpeg in thread pool."""
         # Step 1: Generate TTS audio
         logger.info("Generating TTS audio...")
         audio_path = str(Path("temp") / f"{title_slug}.mp3")
@@ -347,7 +358,10 @@ async def api_create_video(req: VideoRequest):
             os.remove(watermark_path)
 
         logger.info(f"Video created: {output_path}")
+        return output_filename
 
+    try:
+        output_filename = await asyncio.to_thread(_create_video_sync)
         return {
             "success": True,
             "video_url": f"/static/output/{output_filename}",
@@ -372,6 +386,27 @@ async def api_list_videos():
         }
         for v in videos[:20]
     ]
+
+
+@app.get("/api/thumb/{filename}")
+async def api_thumb(filename: str):
+    """Generate and serve video thumbnail."""
+    import subprocess
+    video_path = Path("static/output") / filename
+    if not video_path.exists():
+        raise HTTPException(status_code=404)
+    thumb_dir = Path("temp/thumbs")
+    thumb_dir.mkdir(parents=True, exist_ok=True)
+    thumb_path = thumb_dir / f"{filename}.jpg"
+    if not thumb_path.exists():
+        subprocess.run(
+            ["ffmpeg", "-y", "-ss", "2", "-i", str(video_path.resolve()),
+             "-frames:v", "1", "-vf", "scale=120:-1", "-q:v", "5", str(thumb_path)],
+            capture_output=True,
+        )
+    if not thumb_path.exists():
+        raise HTTPException(status_code=500, detail="Thumbnail generation failed")
+    return FileResponse(thumb_path, media_type="image/jpeg")
 
 
 class TTSTestRequest(BaseModel):
@@ -416,4 +451,4 @@ async def api_delete_video(filename: str):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=7860)
+    uvicorn.run(app, host="0.0.0.0", port=7860, timeout_keep_alive=300)
