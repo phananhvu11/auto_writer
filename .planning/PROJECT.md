@@ -2,77 +2,70 @@
 
 ## What This Is
 
-Tool tự động tóm tắt tin tức từ link báo. Người dùng paste URL bài báo vào Web UI, hệ thống scrape nội dung + ảnh, đẩy qua LLM để tóm tắt tiếng Việt 100-200 từ, rồi xuất JSON sẵn sàng cho tool tự động làm video có sẵn của người dùng.
+Tool tự động tóm tắt tin tức từ link báo và tạo video. Người dùng paste URL bài báo vào Web UI, hệ thống scrape nội dung + ảnh, đẩy qua LLM để tóm tắt tiếng Việt, rồi tạo video TikTok/YouTube với hiệu ứng KenBurns, overlay, watermark, và TTS tiếng Việt.
 
 ## Core Value
 
-Từ 1 link báo, ra được bản tóm tắt tiếng Việt cô đọng + ảnh minh hoạ + JSON output — sẵn sàng đẩy sang pipeline video tự động mà không cần thao tác thủ công nào thêm.
+Từ 1 link báo, ra được bản tóm tắt tiếng Việt cô đọng + ảnh minh hoạ + video hoàn chỉnh — pipeline tự động end-to-end không cần thao tác thủ công.
 
 ## Requirements
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Scrape title, nội dung, ảnh từ URL với fallback chain — v1.0
+- ✓ Tóm tắt tiếng Việt 100-200 từ qua cloud/local LLM — v1.0
+- ✓ Chuyển đổi cloud/local LLM trên Web UI — v1.0
+- ✓ Cấu hình API keys, model, system prompt trên UI — v1.0
+- ✓ Xuất JSON {title, content, images[]} đúng format — v1.0
+- ✓ Web UI preview + edit trước khi export — v1.0
+- ✓ Video creation với KenBurns, overlay, TTS — v1.0 (bonus)
 
 ### Active
 
-- [ ] Người dùng paste URL bài báo vào Web UI và bấm xử lý
-- [ ] Hệ thống scrape được title, nội dung bài viết, và ảnh minh hoạ từ URL
-- [ ] Ảnh minh hoạ được tải về local và lưu trữ có tổ chức
-- [ ] Nội dung bài được gửi tới LLM để tóm tắt tiếng Việt 100-200 từ
-- [ ] Hỗ trợ cả LLM cloud (OpenAI/Claude) và local (Ollama)
-- [ ] Người dùng chuyển đổi giữa cloud/local LLM ngay trên Web UI
-- [ ] Cấu hình API keys và model settings trên Web UI
-- [ ] Xuất JSON với 3 trường: title, content (cho TTS), images[] — đúng format tool video cần
-- [ ] Web UI hiển thị kết quả tóm tắt và cho phép xem trước trước khi xuất
+- [ ] Batch processing nhiều URL cùng lúc
+- [ ] Image quality filtering tốt hơn (loại tracking pixel, ads)
+- [ ] History/recent articles list
+- [ ] Video template presets
+- [ ] Cải thiện smart crop accuracy
+- [ ] Video rendering tests
 
 ### Out of Scope
 
-- Batch processing nhiều link cùng lúc — chỉ cần 1 link/lần cho v1
-- Tool làm video — đã có sẵn, chỉ cần xuất JSON đúng format
-- Đa ngôn ngữ output — v1 luôn tóm tắt tiếng Việt
+- Đa ngôn ngữ output — v1 luôn tiếng Việt
 - Mobile app — Web UI là đủ
-- User authentication — tool cá nhân, không cần login
+- User authentication — tool cá nhân
+- Cloud storage/sync — tool local
 
 ## Context
 
-- Người dùng đã có sẵn tool tự động làm video nhận input: title, nội dung TTS, ảnh kiểu Ken Burns
-- Tool này là mắt xích đầu trong pipeline: link báo → tóm tắt → video
-- Cần hoạt động với nhiều nguồn báo khác nhau (báo Việt Nam và quốc tế)
-- LLM local (Ollama) cho phép chạy offline và không tốn phí API
-- LLM cloud cho chất lượng tóm tắt cao hơn khi cần
+Shipped v1.0 với ~4,200 LOC (2,873 Python + 1,783 HTML/JS).
+Tech stack: FastAPI, trafilatura, LiteLLM, FFmpeg, Vbee TTS.
+Video pipeline là extension tự nhiên của summarizer — từ "tóm tắt tin" thành "tạo video tin tức".
+Hiện dùng DashScope/Qwen3.5 làm LLM chính, Vbee cho Vietnamese TTS.
 
 ## Constraints
 
-- **Tech stack**: Python backend — tối ưu cho scraping và LLM integration
-- **Output format**: JSON phải tương thích với tool video hiện có (title, content, images[])
-- **Tóm tắt**: Luôn tiếng Việt, 100-200 từ, cô đọng đầy đủ ý chính
+- **Tech stack**: Python backend + vanilla JS frontend
+- **Output format**: JSON tương thích pipeline video (title, content, images[])
+- **Tóm tắt**: Luôn tiếng Việt, cô đọng đầy đủ ý chính
+- **Video**: FFmpeg-based, hỗ trợ TikTok (1080x1920) và YouTube (1920x1080)
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Python backend | Hệ sinh thái scraping/NLP mạnh (trafilatura, newspaper3k), nhiều SDK cho LLM | — Pending |
-| Web UI (không CLI) | Người dùng muốn giao diện trực quan để paste link và quản lý LLM settings | — Pending |
-| Hỗ trợ cả cloud + local LLM | Chưa biết model nào đáp ứng tốt nhất, cần linh hoạt chuyển đổi | — Pending |
-| Xử lý 1 link/lần | Đơn giản cho v1, đủ dùng cho workflow hiện tại | — Pending |
+| Python backend | Hệ sinh thái scraping/NLP mạnh | ✓ Good |
+| FastAPI thay Gradio | Gradio quá giới hạn cho custom UI, cần control tốt hơn | ✓ Good |
+| LiteLLM multi-provider | Tránh per-provider branching, dễ thêm provider mới | ✓ Good |
+| trafilatura primary | SIGIR F1 0.883, outperforms newspaper4k | ✓ Good |
+| DashScope/Qwen | Chi phí thấp, chất lượng Vietnamese tốt | ✓ Good |
+| Vbee TTS | Vietnamese voice quality cao, API đơn giản | ✓ Good |
+| FFmpeg video rendering | Flexible, no vendor lock-in, full control | ✓ Good |
+| Vanilla JS (no framework) | Đủ cho single-page tool, zero build step | ✓ Good |
 
 ## Evolution
 
 This document evolves at phase transitions and milestone boundaries.
 
-**After each phase transition** (via `/gsd-transition`):
-1. Requirements invalidated? → Move to Out of Scope with reason
-2. Requirements validated? → Move to Validated with phase reference
-3. New requirements emerged? → Add to Active
-4. Decisions to log? → Add to Key Decisions
-5. "What This Is" still accurate? → Update if drifted
-
-**After each milestone** (via `/gsd-complete-milestone`):
-1. Full review of all sections
-2. Core Value check — still the right priority?
-3. Audit Out of Scope — reasons still valid?
-4. Update Context with current state
-
 ---
-*Last updated: 2026-04-05 after initialization*
+*Last updated: 2026-04-11 after v1.0 milestone*
