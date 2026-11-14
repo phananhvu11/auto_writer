@@ -8,6 +8,7 @@ EFFECT_CYCLE = ["zoom-in", "zoom-out", "pan-left", "pan-right"]
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
 OUTRO_PATH = os.path.join(_PROJECT_ROOT, "static", "outro.mp4")
 OUTRO_CROSSFADE = 1.0  # seconds
+OUTRO_GAP = 1.0  # seconds of black between main video and outro
 
 
 def _crop_image(
@@ -445,15 +446,25 @@ def _append_outro(video_path: str, width: int, height: int, fps: int) -> None:
         )
         main_duration = float(_json.loads(probe.stdout)["format"]["duration"])
 
-        xfade_offset = main_duration - OUTRO_CROSSFADE
-
-        # Scale outro to match main video dimensions and crossfade
+        # Concat approach: main (fade out) + black gap + outro (fade in)
+        # More reliable than xfade+tpad — no offset math, no silent failures
         filter_complex = (
-            f"[0:v]fps={fps},setpts=PTS-STARTPTS[v0];"
+            # Main video: normalize SAR, fade to black over last 1s
+            f"[0:v]fps={fps},setsar=1,setpts=PTS-STARTPTS,format=yuv420p,"
+            f"fade=t=out:st={main_duration - 1:.3f}:d=1[v0];"
+            # Black gap
+            f"color=c=black:s={width}x{height}:d={OUTRO_GAP}:r={fps},format=yuv420p,setsar=1[gap];"
+            # Outro: scale to match, normalize SAR, fade in over first 1s
             f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},setpts=PTS-STARTPTS[v1];"
-            f"[v0][v1]xfade=transition=fade:duration={OUTRO_CROSSFADE}:offset={xfade_offset:.3f}[vout];"
-            f"[0:a][1:a]acrossfade=d={OUTRO_CROSSFADE}[aout]"
+            f"crop={width}:{height},fps={fps},setsar=1,setpts=PTS-STARTPTS,format=yuv420p,"
+            f"fade=t=in:st=0:d=1[v1];"
+            # Concat video
+            f"[v0][gap][v1]concat=n=3:v=1:a=0[vout];"
+            # Audio: normalize all to stereo 44100Hz, then concat
+            f"[0:a]aresample=44100,pan=stereo|c0=c0|c1=c0,asetpts=PTS-STARTPTS[a0];"
+            f"anullsrc=r=44100:cl=stereo,atrim=duration={OUTRO_GAP},asetpts=PTS-STARTPTS[silence];"
+            f"[1:a]aresample=44100,pan=stereo|c0=c0|c1=c1,asetpts=PTS-STARTPTS[a1];"
+            f"[a0][silence][a1]concat=n=3:v=0:a=1[aout]"
         )
 
         cmd = [
@@ -488,12 +499,15 @@ def _append_outro(video_path: str, width: int, height: int, fps: int) -> None:
 
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
-            raise RuntimeError(f"FFmpeg outro failed: {result.stderr[:200]}")
+            raise RuntimeError(f"FFmpeg outro failed: {result.stderr[-500:]}")
 
         # Replace original with version that has outro
         os.replace(tmp_out, real_path)
 
-    except Exception:
+    except Exception as e:
+        # Log error instead of silently swallowing
+        import sys
+        print(f"[video] _append_outro FAILED: {e}", file=sys.stderr)
         # Clean up temp file on any error, keep original video
         if os.path.exists(tmp_out):
             os.remove(tmp_out)

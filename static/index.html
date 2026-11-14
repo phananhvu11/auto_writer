@@ -499,6 +499,16 @@
             <audio id="ttsAudio" controls style="display:none;height:28px"></audio>
           </div>
 
+          <!-- Upload MP3 (fallback khi Vbee hết token) -->
+          <div style="margin-top:0.5rem;display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">
+            <label class="action-btn secondary" style="font-size:0.75rem;padding:0.4rem 1rem;cursor:pointer">
+              📁 Upload MP3
+              <input type="file" id="uploadAudio" accept=".mp3" style="display:none" onchange="handleAudioUpload(this)">
+            </label>
+            <span id="uploadAudioStatus" style="font-size:0.78rem;color:var(--text-muted)"></span>
+            <button id="btnClearAudio" class="action-btn secondary" style="font-size:0.7rem;padding:0.25rem 0.5rem;display:none" onclick="clearUploadedAudio()">✕ Xoá</button>
+          </div>
+
           <!-- Quick TTS Test -->
           <div style="margin-top:0.6rem;padding:0.6rem;border:1px dashed var(--border);border-radius:var(--radius);background:var(--bg-card)">
             <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">
@@ -941,6 +951,7 @@
             watermark_credit: document.getElementById('watermarkCredit').value,
             image_crops: VC.getCrops(),
             image_effects: VC.getEffects(),
+            audio_path: uploadedAudioPath,
           }),
         });
         clearInterval(ticker);
@@ -1144,6 +1155,32 @@
       } finally {
         btn.disabled = false; btn.textContent = '🔊 Test';
       }
+    }
+
+    // Upload MP3 fallback
+    let uploadedAudioPath = '';
+    async function handleAudioUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const status = document.getElementById('uploadAudioStatus');
+      status.textContent = 'Đang upload...'; status.style.color = 'var(--text-muted)';
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const resp = await fetch('/api/upload-audio', {method:'POST', body: formData});
+        const data = await resp.json();
+        if (data.error) { status.textContent = '✗ ' + data.error; status.style.color = 'var(--error)'; return; }
+        uploadedAudioPath = data.path;
+        status.textContent = '✓ ' + file.name + ' (' + data.duration + 's)';
+        status.style.color = 'var(--success)';
+        document.getElementById('btnClearAudio').style.display = 'inline-block';
+      } catch(e) { status.textContent = '✗ ' + e.message; status.style.color = 'var(--error)'; }
+    }
+    function clearUploadedAudio() {
+      uploadedAudioPath = '';
+      document.getElementById('uploadAudio').value = '';
+      document.getElementById('uploadAudioStatus').textContent = '';
+      document.getElementById('btnClearAudio').style.display = 'none';
     }
 
     // Media Library

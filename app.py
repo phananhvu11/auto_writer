@@ -74,6 +74,7 @@ class VideoRequest(BaseModel):
     watermark_credit: str = ""
     image_crops: list[dict] = []
     image_effects: list[str] = []
+    audio_path: str = ""
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -167,7 +168,7 @@ async def api_smart_crop(req: SmartCropRequest):
             from smartcrop import SmartCrop
             from PIL import Image as PILImage
 
-            pil_img = PILImage.open(file_path)
+            pil_img = PILImage.open(file_path).convert("RGB")
             target_w = 1080
             target_h = int(1920 * req.viewport_ratio)
             cropper = SmartCrop()
@@ -252,6 +253,19 @@ async def api_upload_image(file: UploadFile):
     return {"path": str(dest)}
 
 
+@app.post("/api/upload-audio")
+async def api_upload_audio(file: UploadFile):
+    """Upload MP3 file as TTS fallback. Returns path and duration."""
+    if not file.filename.endswith(".mp3"):
+        return {"error": "Only .mp3 files accepted"}
+    dest = Path("temp") / f"uploaded_{file.filename.replace('/', '_')}"
+    content = await file.read()
+    dest.write_bytes(content)
+    from mutagen.mp3 import MP3
+    duration = MP3(str(dest)).info.length
+    return {"path": str(dest), "duration": round(duration, 1)}
+
+
 @app.post("/api/export")
 async def api_export(req: ExportRequest):
     try:
@@ -285,18 +299,25 @@ async def api_create_video(req: VideoRequest):
     from slugify import slugify
     title_slug = slugify(req.title, separator="_", max_length=40)
     date_str = datetime.date.today().strftime("%d_%m_%Y")
-    output_filename = f"{title_slug}_{date_str}.mp4"
+    time_str = datetime.datetime.now().strftime("%H%M%S")
+    output_filename = f"{title_slug}_{date_str}_{time_str}.mp4"
     output_path = str(Path("static/output") / output_filename)
 
     logger.info(f"[DEBUG] image_crops received: {req.image_crops}")
 
     def _create_video_sync():
         """Run blocking TTS + overlay + FFmpeg in thread pool."""
-        # Step 1: Generate TTS audio
-        logger.info("Generating TTS audio...")
-        audio_path = str(Path("temp") / f"{title_slug}.mp3")
-        audio_duration = generate_tts(req.content, audio_path)
-        logger.info(f"TTS done: {audio_duration:.1f}s")
+        # Step 1: TTS audio — use uploaded MP3 or generate via Vbee
+        if req.audio_path and Path(req.audio_path).exists():
+            audio_path = req.audio_path
+            from mutagen.mp3 import MP3
+            audio_duration = MP3(audio_path).info.length
+            logger.info(f"Using uploaded audio: {audio_path} ({audio_duration:.1f}s)")
+        else:
+            logger.info("Generating TTS audio...")
+            audio_path = str(Path("temp") / f"{title_slug}.mp3")
+            audio_duration = generate_tts(req.content, audio_path)
+            logger.info(f"TTS done: {audio_duration:.1f}s")
 
         # Step 2: Create title overlay
         logger.info("Creating title overlay...")

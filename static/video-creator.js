@@ -132,7 +132,7 @@ const VC = {
       strip.innerHTML = '';
       return;
     }
-    const effectLabels = {auto:'A', 'zoom-in':'Z+', 'zoom-out':'Z-', 'pan-left':'PL', 'pan-right':'PR'};
+    const effectLabels = {auto:'A', 'zoom-in':'Z+', 'zoom-out':'Z-', 'pan-left':'Left', 'pan-right':'Right'};
     const effectKeys = Object.keys(effectLabels);
     strip.innerHTML = this.imageFiles.map((img, i) => {
       const cls = i === this.activeIndex ? 'vc-thumb active' : 'vc-thumb';

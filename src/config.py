@@ -5,6 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 CONFIG_FILE = Path("config.json")
 
@@ -22,9 +23,11 @@ DEFAULT_CONFIG = {
     "system_prompt": DEFAULT_SYSTEM_PROMPT,
     "ollama_num_ctx": 4096,
     "api_base_url": "",  # Custom base URL (e.g. DashScope, Azure)
+    "openrouter_providers": [],
     "api_keys": {
         "openai": os.getenv("OPENAI_API_KEY", ""),
         "anthropic": os.getenv("ANTHROPIC_API_KEY", ""),
+        "openrouter": os.getenv("OPENROUTER_API_KEY", ""),
     },
 }
 

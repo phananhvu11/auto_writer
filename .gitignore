@@ -11,4 +11,4 @@ uploads/
 dist/
 *.egg-info/
 .DS_Store
-static/output/
+static/output

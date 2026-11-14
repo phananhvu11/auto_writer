@@ -10,6 +10,19 @@ POLL_INTERVAL = 2  # seconds between status checks
 POLL_TIMEOUT = 120  # max seconds to wait for TTS completion
 
 
+def _format_vbee_error(data: dict) -> str:
+    """Return a useful Vbee error message from a non-success API response."""
+    error_code = data.get("error_code")
+    error_message = data.get("error_message") or data.get("message") or "Unknown error"
+    if error_code:
+        detail = f"Vbee error {error_code}: {error_message}"
+    else:
+        detail = f"Vbee error: {error_message}"
+    if error_code == 1002:
+        detail += " (thường gặp khi tài khoản hết điểm/quota hoặc gói không còn quyền TTS)"
+    return detail
+
+
 def generate_tts(text: str, output_path: str) -> float:
     """Generate Vietnamese TTS audio using Vbee API and return duration in seconds."""
     last_error = None
@@ -50,6 +63,9 @@ def _call_vbee_api(text: str, output_path: str) -> float:
     resp = requests.post(VBEE_API_URL, json=payload, headers=headers, timeout=30)
     resp.raise_for_status()
     result = resp.json()
+    if result.get("status") == 0 or "result" not in result:
+        raise RuntimeError(_format_vbee_error(result))
+
     request_id = result["result"]["request_id"]
 
     # Poll for completion
@@ -65,6 +81,8 @@ def _call_vbee_api(text: str, output_path: str) -> float:
         poll_resp = requests.get(poll_url, headers=auth, timeout=15)
         poll_resp.raise_for_status()
         poll_data = poll_resp.json()
+        if poll_data.get("status") == 0 or "result" not in poll_data:
+            raise RuntimeError(_format_vbee_error(poll_data))
         status = poll_data["result"]["status"]
 
         if status == "SUCCESS":
